@@ -200,5 +200,3 @@ I will then:
 - **Implement field-by-field automation** with proper error handling
 - **Provide comprehensive documentation** of the automation process
 - **Request manual review** before any form submission
-
-What form would you like me to help you automate today?
