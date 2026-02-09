@@ -1,4 +1,4 @@
-# Manual Testing Project
+# Automated Manual Testing
 
 A comprehensive automated testing project using Playwright with Python and pytest.
 
