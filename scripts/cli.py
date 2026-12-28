@@ -16,7 +16,6 @@ ROOT = Path(__file__).resolve().parents[1]
 VENV = ROOT / ".venv"
 VENV_PYTHON = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 OUT = ROOT / "report" / "agent"
-DEFAULT_SITE = "https://demos.bellatrix.solutions/"
 COMMAND = os.environ.get("MOTHLAMP_COMMAND", "./mothlamp")
 COLORS = {"amber": "38;5;214", "green": "38;5;78", "red": "38;5;203", "dim": "2", "bold": "1"}
 
@@ -64,7 +63,7 @@ HELP = """  Type what to test, such as: log in and check that the dashboard is s
 
 @dataclass
 class Session:
-    site: str = DEFAULT_SITE
+    site: str = ""
     show: bool = True
     over: bool = False
 
@@ -177,17 +176,17 @@ def run(items: list[dict], show: bool) -> int:
 def interactive() -> int:
     banner()
     session, code = Session(), 0
-    print(f"\nWhich website? {paint(f'Press Enter for {DEFAULT_SITE}', 'dim')}")
+    print(f"\nWhich website? {paint('Type its address, such as https://your-site.com', 'dim')}")
     while True:
         answer = prompt()
-        if not answer or is_address(answer):
-            session.site = answer or DEFAULT_SITE
+        if is_address(answer):
+            session.site = answer
             break
         if answer.startswith("/"):
             command(session, answer)
             if session.over:
                 return code
-        else:
+        elif answer:
             print(paint("  An address starts with http:// or https://", "red"))
     print(f"\nWhat should I test on {session.site}?")
     while not session.over:

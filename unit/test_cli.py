@@ -28,3 +28,13 @@ def test_slash_commands_change_the_session(capsys: pytest.CaptureFixture) -> Non
 
 def test_the_welcome_box_lines_up() -> None:
     assert len({len(line) for line in cli.boxed(["short", "a longer line"]).splitlines()}) == 1
+
+
+def test_it_waits_for_your_own_site(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture) -> None:
+    answers = iter(["", "shop.test", "https://shop.test/", "/quit"])
+    monkeypatch.setattr("builtins.input", lambda question: next(answers))
+
+    assert cli.interactive() == 0
+    printed = capsys.readouterr().out
+    assert "What should I test on https://shop.test/?" in printed
+    assert "bellatrix" not in printed
