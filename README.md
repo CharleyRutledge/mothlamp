@@ -31,8 +31,9 @@ Windows PowerShell:
 irm https://raw.githubusercontent.com/CharleyRutledge/mothlamp/main/install.ps1 | iex
 ```
 
-To update, run `mothlamp update`, or run the same line again. Mothlamp checks GitHub once a day and tells you
-when there is a new version; set `MOTHLAMP_NO_UPDATE_CHECK` to `1` to stop that.
+To update, run `mothlamp update`, or run the same line again. You get the newest
+[release](https://github.com/CharleyRutledge/mothlamp/releases), and `mothlamp --version` shows yours. Mothlamp
+checks GitHub once a day and tells you when there is a new one; set `MOTHLAMP_NO_UPDATE_CHECK` to `1` to stop that.
 
 ## Use
 
@@ -97,8 +98,8 @@ mothlamp all https://your-site.com --note "log in as jane with password secret12
 | `--pages 80` | Explore more pages |
 | `--yes` | Run without asking |
 
-It does not sign in while exploring, so pages behind a login are planned only from your note. It does not place
-orders, pay or delete, and it does not send POST or DELETE calls again. The report lists what was not covered.
+It does not sign in while exploring, so pages behind a login are planned only from your note. It does not send
+POST or DELETE calls again. The report lists what was not covered.
 
 ## Verdicts
 
@@ -109,6 +110,17 @@ orders, pay or delete, and it does not send POST or DELETE calls again. The repo
 | could not check | It could not carry out or observe the check, so this says nothing about the site |
 
 Read a failure before filing it: a check can expect something the site was never meant to do.
+
+## Safety
+
+- **Orders and payments:** it stops buttons and requests that look like ordering or paying.
+- **Deleting:** it stops these too, unless you ask for it, as in "delete the note and check that it is gone".
+- **Other websites:** it does not act on them. If your site redirects to one, it comes back.
+- **Passwords:** write them as `password secret123`. Reports, saved tests and history show `[password]` instead.
+  Replaying asks for it, or reads `MOTHLAMP_PASSWORD`, then `MOTHLAMP_PASSWORD_2` for a second one.
+
+It recognises orders and deletions by their names and addresses, so an unusually named one can get through. Use a
+test site or a test account when a mistake would matter. Screenshots show whatever the page shows.
 
 ## It learns your site
 
@@ -130,7 +142,7 @@ after the site changes a lot.
 ## What it can do
 
 Click, type, choose from lists, press keys, hover, resize the window, follow new tabs, upload a small text
-file, answer pop-up boxes and see which element has keyboard focus. Links to other websites are not loaded; it
+file, answer pop-up boxes, check that something is not shown and see which element has keyboard focus. Links to other websites are not loaded; it
 checks that they lead to the right address.
 
 It cannot drag and drop, test mobile apps or judge how a page looks.
@@ -138,8 +150,9 @@ It cannot drag and drop, test mobile apps or judge how a page looks.
 ## What you get
 
 Each check writes a `report.html` with a screenshot of every step, a `recording.gif`, and a `test_scenario.py`
-that replays the steps. Testing everything adds one summary report, `apis.json` and `test_api.py`. The summary shows the last screen of
-every check that did not pass.
+that replays the steps. Testing everything adds one summary report, `apis.json` and `test_api.py`. The summary
+shows the last screen of every check that did not pass. The results before the last ones are kept in
+`everything-previous`.
 
 Claude Haiku does the work. A simple check costs a fraction of a cent, and `mothlamp history` shows the time
 and estimated cost of your runs. Page content is sent to Claude, so test only sites you are allowed to test.
@@ -187,12 +200,24 @@ pip-compile --generate-hashes --no-header --no-annotate --strip-extras -o requir
 | Check how often the verdicts are right | Start the **Score** workflow |
 | Run `scenarios.json` daily | Add the variable `RUN_SCENARIOS` with the value `true` |
 
-Each agent run is billed to your key.
+Each agent run is billed to your key. In a public repository anyone can see what you type into these workflows,
+and their logs and reports. The Agent workflow also saves its history on the `pr-reports` branch.
+
+## Releasing
+
+1. Change the number in `VERSION` and merge it.
+2. When Tests and Install are green on `main`, start the **Release** workflow.
+
+People get a change only when it is released. Until the first release, they get `main`.
 
 ## Contributing
 
 Bug reports and pull requests are welcome. Read [how to contribute](CONTRIBUTING.md) first. Only the owner
 approves and merges changes.
+
+## Security
+
+Report a security problem [privately](SECURITY.md), not in a public issue.
 
 ## License
 

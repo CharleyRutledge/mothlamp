@@ -42,7 +42,7 @@ def test_a_checked_scenario_passes_and_becomes_a_test(page: Page) -> None:
 
     assert outcome.verdict == "passed"
     assert [step.ok for step in outcome.steps] == [True, True, True]
-    code = agent.test_file(outcome.code)
+    code = agent.test_file(outcome)
     assert "get_by_role('button', name='Send', exact=True)" in code
     compile(code, "test_scenario.py", "exec")
 
@@ -126,7 +126,7 @@ def test_a_selected_option_counts_as_shown(page: Page) -> None:
     outcome = agent.run_agent(claude, page, SITE, "Choose Large")
 
     assert outcome.verdict == "passed"
-    assert "option:checked" in agent.test_file(outcome.code)
+    assert "option:checked" in agent.test_file(outcome)
 
 
 def test_a_dropdown_without_a_label_can_be_used(page: Page) -> None:
@@ -163,7 +163,7 @@ def test_a_link_to_another_website_can_be_verified_without_loading_it(page: Page
     assert outcome.verdict == "passed"
     assert page.url == SITE
     assert len(page.context.pages) == 1
-    compile(agent.test_file(outcome.code), "test_scenario.py", "exec")
+    compile(agent.test_file(outcome), "test_scenario.py", "exec")
 
 
 def test_a_link_that_opens_a_new_tab_is_followed(page: Page) -> None:
@@ -177,7 +177,7 @@ def test_a_link_that_opens_a_new_tab_is_followed(page: Page) -> None:
     outcome = agent.run_agent(claude, page, SITE, "Open the second page")
 
     assert outcome.verdict == "passed"
-    assert "expect_popup" in agent.test_file(outcome.code)
+    assert "expect_popup" in agent.test_file(outcome)
     assert f"{SITE}second" in outcome.pages
 
 
@@ -213,7 +213,7 @@ def test_hover_resize_upload_pop_ups_and_focus_work(page: Page) -> None:
     assert [step.action for step in outcome.steps if not step.ok] == []
     assert outcome.verdict == "passed"
     assert page.viewport_size == {"width": 375, "height": 700}
-    compile(agent.test_file(outcome.code), "test_scenario.py", "exec")
+    compile(agent.test_file(outcome), "test_scenario.py", "exec")
 
 
 def test_what_could_not_be_done_is_not_reported_as_a_fault(page: Page) -> None:

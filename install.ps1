@@ -15,9 +15,20 @@
     }
 
     if (Test-Path (Join-Path $target ".git")) {
-        git -C $target pull --ff-only --quiet
+        git -C $target fetch --tags --quiet
+        if ($LASTEXITCODE -ne 0) { throw "Could not download Mothlamp." }
+        $release = git -C $target tag --list "v[0-9]*" --sort=-v:refname | Select-Object -First 1
+        if ($release) {
+            git -C $target merge-base --is-ancestor $release HEAD
+            if ($LASTEXITCODE -ne 0) { git -C $target checkout --quiet --detach $release }
+        } else {
+            git -C $target pull --ff-only --quiet
+        }
     } else {
         git clone --quiet $repo $target
+        if ($LASTEXITCODE -ne 0) { throw "Could not download Mothlamp." }
+        $release = git -C $target tag --list "v[0-9]*" --sort=-v:refname | Select-Object -First 1
+        if ($release) { git -C $target checkout --quiet --detach $release }
     }
     if ($LASTEXITCODE -ne 0) { throw "Could not download Mothlamp." }
 

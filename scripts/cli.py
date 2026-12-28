@@ -270,6 +270,26 @@ def last_run() -> Path | None:
     return max((path for path in saved if path.exists()), key=lambda path: path.stat().st_mtime, default=None)
 
 
+def have_passwords(target: Path, saved: dict | list) -> bool:
+    import vault
+
+    text = json.dumps(saved)
+    if target.name == "run.json":
+        runs = [target.parent / item["folder"] / "replay.json" for item in saved]
+        text = "".join(run.read_text(encoding="utf-8") for run in runs if run.exists())
+    for number in vault.missing(text):
+        if not sys.stdin.isatty():
+            print(
+                f"Passwords are not saved. Set {vault.variable(number)} and run this again.", file=sys.stderr
+            )
+            return False
+        value = getpass.getpass(f"? {vault.name(number)} used in this test (hidden, not saved; Enter stops) ")
+        if not value:
+            return False
+        vault.supply(number, value)
+    return True
+
+
 def again(show: bool) -> int:
     import agent
     from playwright.sync_api import Error, sync_playwright
@@ -280,6 +300,8 @@ def again(show: bool) -> int:
         return 2
     try:
         saved = json.loads(target.read_text(encoding="utf-8"))
+        if not have_passwords(target, saved):
+            return 2
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(**agent.launch_options(), headless=not show)
             try:
@@ -434,6 +456,8 @@ def open_history() -> int:
 
 def parser() -> argparse.ArgumentParser:
     top = argparse.ArgumentParser(prog="mothlamp", description="Test a website in plain English.")
+    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    top.add_argument("--version", action="version", version=f"mothlamp {version}")
     commands = top.add_subparsers(dest="command")
     commands.add_parser("setup", help="install everything into .venv")
     one = commands.add_parser("run", help="test one scenario")
@@ -487,6 +511,8 @@ def main(arguments: list[str] | None = None) -> int:
         if args.command == "again":
             return again(args.show)
         if args.command in ("learned", "forget"):
+            if not is_address(args.url):
+                top.error("the address must start with http:// or https://")
             return learned(args.url) if args.command == "learned" else forget(args.url)
         if args.command == "history":
             return open_history()
@@ -501,7 +527,7 @@ def main(arguments: list[str] | None = None) -> int:
                 args.url, args.show, args.note, None if args.plan else args.yes, args.pages, args.checks
             )
         if args.command == "run":
-            if urlparse(args.url).scheme not in ("http", "https"):
+            if not is_address(args.url):
                 top.error("the address must start with http:// or https://")
             return run([{"name": "", "url": args.url, "scenario": args.scenario}], args.show)
         return interactive()

@@ -1,7 +1,8 @@
 import json
 import re
 from pathlib import Path
-from urllib.parse import urlparse
+
+from limits import host_of
 
 LIMIT = 20
 LENGTH = 200
@@ -25,7 +26,7 @@ def everything(path: Path) -> dict[str, list[str]]:
 
 
 def load(path: Path, url: str) -> list[str]:
-    return everything(path).get(urlparse(url).netloc, [])
+    return everything(path).get(host_of(url), [])
 
 
 def save(path: Path, saved: dict[str, list[str]]) -> None:
@@ -34,11 +35,12 @@ def save(path: Path, saved: dict[str, list[str]]) -> None:
 
 
 def add(path: Path, url: str, note: str, typed: list[str]) -> None:
-    note = EMAIL.sub("[email]", " ".join(note.split()))[:LENGTH]
+    printable = "".join(letter if letter.isprintable() else " " for letter in note)
+    note = EMAIL.sub("[email]", " ".join(printable.split()))[:LENGTH]
     if not note or any(len(value) >= 4 and value.lower() in note.lower() for value in typed):
         return
     saved = everything(path)
-    host = urlparse(url).netloc
+    host = host_of(url)
     others = [old for old in saved.get(host, []) if old.lower() != note.lower()]
     saved[host] = [*others, note][-LIMIT:]
     save(path, saved)
@@ -46,7 +48,7 @@ def add(path: Path, url: str, note: str, typed: list[str]) -> None:
 
 def forget(path: Path, url: str) -> bool:
     saved = everything(path)
-    if saved.pop(urlparse(url).netloc, None) is None:
+    if saved.pop(host_of(url), None) is None:
         return False
     save(path, saved)
     return True

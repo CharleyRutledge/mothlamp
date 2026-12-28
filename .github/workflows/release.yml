@@ -1,0 +1,43 @@
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: ${{ github.ref_name == github.event.repository.default_branch }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Publish the version in the VERSION file
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat VERSION)
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "VERSION must look like 1.2.3."
+            exit 1
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$version" --silent 2>/dev/null; then
+            echo "Version $version is already released. Change VERSION first."
+            exit 1
+          fi
+          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=push" --jq '
+            [.workflow_runs[] | select(.name == "Tests" or .name == "Install")]
+            | group_by(.name) | map(max_by(.run_number))
+            | length == 2 and all(.[]; .conclusion == "success")')
+          if [ "$green" != "true" ]; then
+            echo "Tests and Install are not both green on this commit."
+            exit 1
+          fi
+          gh release create "v$version" --target "$GITHUB_SHA" --title "Mothlamp $version" --generate-notes

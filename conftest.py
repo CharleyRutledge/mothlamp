@@ -3,11 +3,17 @@ import time
 from pathlib import Path
 
 import pytest
+import vault
 from playwright.sync_api import expect
 
 expect.set_options(timeout=15_000)
 
 _results: dict[str, dict] = {}
+
+
+@pytest.fixture(autouse=True)
+def no_known_passwords() -> None:
+    vault.clear()
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:

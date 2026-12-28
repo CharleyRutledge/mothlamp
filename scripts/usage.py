@@ -1,12 +1,17 @@
+import contextlib
 import html
 import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+LONG_PROMPT = {"claude-haiku-5-5": (100_000, 5)}
 PRICES = {
     "claude-haiku-5-5": {"input": 0.1, "output": 0.5, "cache_write": 0.125, "cache_read": 0.01},
+    "claude-sonnet-5-6": {"input": 2.0, "output": 10.0, "cache_write": 2.5, "cache_read": 0.1},
     "claude-sonnet-5-5": {"input": 2.0, "output": 10.0, "cache_write": 2.5, "cache_read": 0.1},
     "claude-sonnet-5": {"input": 2.0, "output": 10.0, "cache_write": 2.5, "cache_read": 0.2},
+    "claude-opus-5-6": {"input": 4.0, "output": 20.0, "cache_write": 5.0, "cache_read": 0.2},
+    "claude-opus-5-5": {"input": 4.0, "output": 20.0, "cache_write": 5.0, "cache_read": 0.2},
     "claude-opus-4-8": {"input": 5.0, "output": 25.0, "cache_write": 6.25, "cache_read": 0.5},
 }
 TOKEN_FIELDS = {
@@ -15,6 +20,7 @@ TOKEN_FIELDS = {
     "cache_write": "cache_creation_input_tokens",
     "cache_read": "cache_read_input_tokens",
 }
+NEEDED = {"when", "scenario", "verdict", "seconds", "cost", "turns", "pages", "checks"}
 COLUMNS = ["When (UTC)", "Scenario", "Verdict", "Time", "Cost", "Turns", "Looked at", "Looked for"]
 
 
@@ -27,7 +33,10 @@ def cost(model: str, tokens: dict[str, int]) -> float | None:
     price = PRICES.get(model)
     if price is None:
         return None
-    return sum(tokens[kind] * price[kind] for kind in TOKEN_FIELDS) / 1_000_000
+    limit, times = LONG_PROMPT.get(model, (0, 1))
+    prompt = sum(tokens[kind] for kind in TOKEN_FIELDS if kind != "output")
+    factor = times if prompt > limit else 1
+    return factor * sum(tokens[kind] * price[kind] for kind in TOKEN_FIELDS) / 1_000_000
 
 
 def now() -> str:
@@ -37,7 +46,13 @@ def now() -> str:
 def load(path: Path) -> list[dict]:
     if not path.exists():
         return []
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    records = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        with contextlib.suppress(ValueError):
+            record = json.loads(line)
+            if isinstance(record, dict) and record.keys() >= NEEDED:
+                records.append(record)
+    return records
 
 
 def append(path: Path, record: dict) -> list[dict]:
