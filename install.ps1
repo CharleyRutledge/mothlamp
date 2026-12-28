@@ -22,7 +22,7 @@
 
     New-Item -ItemType Directory -Force -Path $bin | Out-Null
     $cli = Join-Path $target "scripts\cli.py"
-    $launcher = "@echo off`r`nsetlocal`r`nset MOTHLAMP_COMMAND=mothlamp`r`nset `"MOTHLAMP_LAUNCHER=%~f0`"`r`n`"$($python.Source)`" `"$cli`" %* & call exit /b %%errorlevel%%`r`n"
+    $launcher = "@echo off`r`nsetlocal`r`nset MOTHLAMP_COMMAND=mothlamp`r`nset `"MOTHLAMP_LAUNCHER=%~f0`"`r`n`"$($python.Source)`" `"$cli`" %* & exit /b`r`n"
     Set-Content -Path (Join-Path $bin "mothlamp.cmd") -Value $launcher -Encoding Default -NoNewline
 
     $env:MOTHLAMP_COMMAND = "mothlamp"
