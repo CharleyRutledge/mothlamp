@@ -139,3 +139,43 @@ def test_a_dropdown_without_a_label_can_be_used(page: Page) -> None:
     )
 
     assert agent.run_agent(claude, page, SITE, "Choose Option 2").verdict == "passed"
+
+
+def two_sites(page: Page, home: str) -> None:
+    def answer(route) -> None:
+        body = home if route.request.url == SITE else "<h1>Second page</h1>"
+        route.fulfill(content_type="text/html", body=body)
+
+    page.context.route("**/*", answer)
+
+
+@pytest.mark.parametrize("target", ["_self", "_blank"])
+def test_a_link_to_another_website_can_be_verified_without_loading_it(page: Page, target: str) -> None:
+    two_sites(page, f'<h1>Home</h1><a target="{target}" href="https://elsewhere.test/docs">Docs</a>')
+    claude = ScriptedClaude(
+        ("click", {"role": "link", "name": "Docs"}),
+        ("check_url", {"text": "elsewhere.test/docs"}),
+        ("finish", {"passed": True, "summary": "The link leads there."}),
+    )
+
+    outcome = agent.run_agent(claude, page, SITE, "Follow the Docs link")
+
+    assert outcome.verdict == "passed"
+    assert page.url == SITE
+    assert len(page.context.pages) == 1
+    compile(agent.test_file(outcome.code), "test_scenario.py", "exec")
+
+
+def test_a_link_that_opens_a_new_tab_is_followed(page: Page) -> None:
+    two_sites(page, '<a target="_blank" href="/second">Open</a>')
+    claude = ScriptedClaude(
+        ("click", {"role": "link", "name": "Open"}),
+        ("check_text", {"text": "Second page"}),
+        ("finish", {"passed": True, "summary": "Opened."}),
+    )
+
+    outcome = agent.run_agent(claude, page, SITE, "Open the second page")
+
+    assert outcome.verdict == "passed"
+    assert "expect_popup" in agent.test_file(outcome.code)
+    assert f"{SITE}second" in outcome.pages

@@ -53,6 +53,7 @@ class Watch:
         page.on("pageerror", on_crash)
         page.on("requestfailed", on_failed)
         page.on("response", on_response)
+        page.on("popup", self.attach)
 
     def add(self, other: "Watch") -> None:
         self.console.update(other.console)
