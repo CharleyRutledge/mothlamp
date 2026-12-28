@@ -1,0 +1,56 @@
+name: Agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Website to test
+        required: true
+        default: https://demos.bellatrix.solutions/
+      scenario:
+        description: What to test, in plain English
+        required: true
+        default: Add Falcon 9 to the cart and check that the total includes VAT.
+
+permissions:
+  contents: read
+
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - run: pip install --require-hashes -r requirements.txt
+
+      - name: Install the browser
+        run: playwright install --with-deps chromium
+
+      - name: Run the agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SITE: ${{ inputs.url }}
+          SCENARIO: ${{ inputs.scenario }}
+        run: python scripts/agent.py "$SITE" "$SCENARIO"
+
+      - name: Upload the report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: report/agent/report.html
+          archive: false
+          if-no-files-found: ignore
+
+      - name: Upload the generated test
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: generated-test
+          path: report/agent/test_scenario.py
+          if-no-files-found: ignore

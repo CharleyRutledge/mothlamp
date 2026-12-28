@@ -23,7 +23,7 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
 
@@ -52,6 +52,12 @@ jobs:
           key: bazel-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: bazel-${{ runner.os }}-
 
+      - uses: actions/cache/restore@v5
+        with:
+          path: report/state
+          key: report-state-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: report-state-
+
       - name: Install the browser
         if: ${{ !cancelled() }}
         run: playwright install --with-deps chromium
@@ -72,10 +78,11 @@ jobs:
         run: |
           status=0
           LIGHTPANDA=1 bazelisk test //... --cache_test_results="$CACHE_RESULTS" \
+            --test_tag_filters=lightpanda \
             --repository_cache="$HOME/.cache/bazel-repository" \
             --disk_cache="$HOME/.cache/bazel-disk" || status=$?
           mkdir -p report/lightpanda
-          cp -rL bazel-testlogs/. report/lightpanda/
+          cp -rL bazel-testlogs/*_laptop report/lightpanda/
           exit $status
 
       - name: Build the report
@@ -88,9 +95,15 @@ jobs:
           base="$BASE_SHA"
           git cat-file -e "$base^{commit}" 2>/dev/null || base="$HEAD_SHA~1"
           status=0
-          images="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/pr-reports/$SHOTS_PATH"
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            extra=(--image-base "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/pr-reports/$SHOTS_PATH")
+          elif [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            extra=(--record --public)
+          else
+            extra=()
+          fi
           python scripts/pr_report.py --base "$base" --head "$HEAD_SHA" --since "$STARTED" \
-            --image-base "$images" || status=$?
+            "${extra[@]}" || status=$?
           if [ -f report/summary.md ]; then cat report/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
           exit $status
 
@@ -101,7 +114,7 @@ jobs:
         env:
           SHOTS_PATH: pr-${{ github.event.pull_request.number }}/${{ github.run_id }}-${{ github.run_attempt }}
         run: |
-          [ -d report/shots ] || exit 0
+          [ -d report/publish ] || exit 0
           branch="$RUNNER_TEMP/pr-reports"
           if git ls-remote --exit-code --heads origin pr-reports; then
             git fetch --depth=1 origin pr-reports
@@ -110,7 +123,7 @@ jobs:
             git worktree add --orphan -b pr-reports "$branch"
           fi
           mkdir -p "$branch/$SHOTS_PATH"
-          cp report/shots/*.jpg "$branch/$SHOTS_PATH/"
+          cp -r report/publish/. "$branch/$SHOTS_PATH/"
           cd "$branch"
           git add -A
           git -c user.name="github-actions[bot]" \
@@ -121,6 +134,20 @@ jobs:
             git pull --rebase origin pr-reports
           done
           exit 1
+
+      - uses: actions/cache/save@v5
+        if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+        with:
+          path: report/state
+          key: report-state-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Keep the public page
+        if: >-
+          !cancelled() && github.event_name != 'pull_request'
+          && github.ref == 'refs/heads/main' && vars.PUBLISH_REPORT == 'true'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: report/public
 
       - name: Upload the report
         id: report
@@ -161,3 +188,19 @@ jobs:
           else
             gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@report/comment.md --silent
           fi
+
+  publish:
+    needs: test
+    if: >-
+      !cancelled() && github.event_name != 'pull_request'
+      && github.ref == 'refs/heads/main' && vars.PUBLISH_REPORT == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

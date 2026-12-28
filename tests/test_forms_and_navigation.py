@@ -52,6 +52,10 @@ class TestAccount:
 )
 def test_main_menu_opens_page(page: Page, link: str, heading: str) -> None:
     page.goto("/")
+    page.add_style_tag(content="* { transition: none !important; }")
     menu = page.get_by_role("navigation", name="Primary Navigation")
+    toggle = menu.get_by_role("button", name="Menu")
+    if toggle.is_visible():
+        toggle.click()
     menu.get_by_role("link", name=link, exact=True).first.click()
     expect(page.get_by_role("heading", level=1, name=heading)).to_be_visible()

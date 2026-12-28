@@ -1,30 +1,58 @@
 load("@pypi//:requirements.bzl", "requirement")
 load("@rules_python//python:defs.bzl", "py_test")
+load("//:screens.bzl", "SCREENS")
+
+PACKAGES = [
+    requirement(package)
+    for package in [
+        "anthropic",
+        "axe-playwright-python",
+        "lightpanda",
+        "pillow",
+        "playwright",
+        "pytest",
+        "pytest-base-url",
+        "pytest-playwright",
+        "pytest-xdist",
+    ]
+]
 
 [
     py_test(
-        name = test.removeprefix("tests/").removesuffix(".py"),
+        name = "%s_%s" % (test.removeprefix("tests/").removesuffix(".py"), screen.split("=")[0]),
         srcs = [
             "conftest.py",
             "tests/bazel_runner.py",
             "tests/conftest.py",
             test,
         ],
+        args = [
+            "$(rootpath %s)" % test,
+            "--screen=%s" % screen,
+        ],
+        data = ["pytest.ini"],
+        main = "tests/bazel_runner.py",
+        precompile = "disabled",
+        tags = ["requires-network"] + (["lightpanda"] if screen.startswith("laptop=") else []),
+        deps = PACKAGES,
+    )
+    for test in glob(["tests/test_*.py"])
+    for screen in SCREENS
+]
+
+[
+    py_test(
+        name = "unit_" + test.removeprefix("unit/test_").removesuffix(".py"),
+        srcs = [
+            "conftest.py",
+            "tests/bazel_runner.py",
+            test,
+        ] + glob(["scripts/*.py"]),
         args = ["$(rootpath %s)" % test],
         data = ["pytest.ini"],
         main = "tests/bazel_runner.py",
-        tags = ["requires-network"],
-        deps = [
-            requirement(package)
-            for package in [
-                "lightpanda",
-                "playwright",
-                "pytest",
-                "pytest-base-url",
-                "pytest-playwright",
-                "pytest-xdist",
-            ]
-        ],
+        precompile = "disabled",
+        deps = PACKAGES,
     )
-    for test in glob(["tests/test_*.py"])
+    for test in glob(["unit/test_*.py"])
 ]

@@ -1,4 +1,7 @@
+anthropic
+axe-playwright-python
 lightpanda
+pillow
 playwright
 pytest
 pytest-base-url

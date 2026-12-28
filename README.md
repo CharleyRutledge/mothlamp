@@ -2,8 +2,28 @@
 
 [![Tests](https://github.com/CharleyRutledge/Automated-Manual-Testing-Agent/actions/workflows/tests.yml/badge.svg)](https://github.com/CharleyRutledge/Automated-Manual-Testing-Agent/actions/workflows/tests.yml)
 
-Browser tests and AI testing prompts for the [Bellatrix demo shop](https://demos.bellatrix.solutions/),
+A testing agent, browser tests, and AI testing prompts for the [Bellatrix demo shop](https://demos.bellatrix.solutions/),
 a public practice site. Built with Python, pytest, and Playwright.
+
+## The agent
+
+Give it a website and a scenario in plain English. Claude drives the browser, checks what the scenario
+expects, and writes `report/agent/report.html` with a screenshot of every step, plus a
+`test_scenario.py` that replays the steps without Claude.
+
+```bash
+ant auth login
+python scripts/agent.py https://demos.bellatrix.solutions/ "Add Falcon 9 to the cart and check the total includes VAT"
+```
+
+Instead of signing in, you can set `ANTHROPIC_API_KEY`. The `ant` command comes from the
+[Claude CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart).
+
+To run it on GitHub, add a repository secret named `ANTHROPIC_API_KEY`, then start the **Agent** workflow
+from the Actions tab. Each run is billed to that key.
+
+The agent cannot open pages outside the site you give it, and a pass is only accepted if it verified
+something on the page. Give it only sites you are allowed to test.
 
 ## What is tested
 
@@ -20,6 +40,15 @@ The demo site is shared, so the tests never place an order, send the contact for
 Clicking **Submit** on an empty contact form shows no error messages; the browser console logs
 `Failed to update token`. The test for this is marked `xfail`, so it is reported without failing the run.
 
+## Screen sizes
+
+Every browser test runs in Chromium at eight sizes, listed in `screens.bzl`: small phone, phone, phone
+landscape, tablet, tablet landscape, laptop, desktop, and large desktop. To run one size yourself:
+
+```bash
+pytest --screen phone=390x844
+```
+
 ## Pull request reports
 
 GitHub Actions lints and runs the tests with Bazel on every pull request and push to `main`, first in
@@ -28,14 +57,28 @@ Chromium, then in [Lightpanda](https://github.com/lightpanda-io/browser), a ligh
 Each pull request gets a comment that shows the screenshots and links to one HTML page with:
 
 - what changed, why, and what was tested (from the pull request description)
-- results from both browsers
-- a Chromium screenshot from each browser test, with the tests you changed first
+- results from both browsers, for each screen size
+- visual comparison: before, after, and highlighted differences from the last run on `main`
+- accessibility problems found by [axe-core](https://github.com/dequelabs/axe-core)
+- flaky tests: ones that both passed and failed in the last 30 runs on `main`
+- a Chromium screenshot from every test at every size
 - every changed file and its diff
 
-The workflow stores the screenshots on a separate `pr-reports` branch. Pull requests from forks get the
+The screenshots come from the live shop, so a visual difference can mean the shop changed, not this code.
+Accessibility problems are reported without failing the run, because the shop is not ours to fix.
+
+The workflow stores the comment's images on a separate `pr-reports` branch. Pull requests from forks get the
 HTML report only.
 
 The check fails if the description leaves out **What changed**, **Why**, or **What was tested**.
+
+## Public report
+
+The latest run on `main` can be published as a web page without any source code. It is off by default, and
+the page is visible to anyone. To turn it on:
+
+1. In **Settings > Pages**, set the source to **GitHub Actions**. A private repository needs a paid plan.
+2. In **Settings > Secrets and variables > Actions > Variables**, add `PUBLISH_REPORT` with the value `true`.
 
 ## Run it
 
@@ -73,7 +116,7 @@ Install [Bazelisk](https://github.com/bazelbuild/bazelisk) and the browser (`pla
 
 ```bash
 bazelisk test //...
-LIGHTPANDA=1 bazelisk test //...
+LIGHTPANDA=1 bazelisk test //... --test_tag_filters=lightpanda
 ```
 
 Bazel caches passing results and reruns a test only when its files or dependencies change. A cached pass
