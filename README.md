@@ -13,7 +13,33 @@ browser, verifies the result, and saves the steps as a test you can rerun withou
 - **Everything:** it explores the site, plans the checks, runs them and tests the API calls it saw
 - **Honest results:** passed, failed or could not check, with a screenshot of every step
 
-![The agent carrying out a scenario on a shop](docs/images/agent.gif)
+![Mothlamp finds a basket total that ignores the quantity](docs/images/demo.gif)
+
+The steps, result, time and cost are from a real run on [an example shop](https://charleyrutledge.github.io/mothlamp/shop/) that has bugs on purpose.
+The pictures were taken again for clarity, and the red box was added.
+
+## See a report
+
+[![Part of a report listing the failed checks](docs/images/report.png)](https://charleyrutledge.github.io/mothlamp/sample-report/)
+
+[Open the full report](https://charleyrutledge.github.io/mothlamp/sample-report/). Told only `everything`, it ran 31 checks for about $0.04 and found
+three of the shop's four bugs. The fourth, the wrong basket total, took the one sentence above.
+
+<details>
+<summary>The four bugs</summary>
+
+- The basket total ignores the quantity.
+- The search finds nothing unless the capital letters match.
+- The contact form accepts empty fields and wrong email addresses.
+- The delivery time never loads.
+
+</details>
+
+Try it yourself once it is installed:
+
+```bash
+mothlamp run https://charleyrutledge.github.io/mothlamp/shop/ "add a Storm Lantern to the basket, change its quantity to 3 and check that the total is right"
+```
 
 ## Install
 

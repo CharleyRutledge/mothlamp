@@ -1,0 +1,42 @@
+<!doctype html><meta charset=utf-8><title>Mothlamp test report</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;max-width:960px;margin:2rem auto}img{max-width:100%;border:1px solid #d0d7de}pre{background:#f6f8fa;padding:.75rem}</style>
+<h1>Passed</h1>
+<p><b>Site:</b> http://localhost:8000/shop/<br><b>Scenario:</b> Start at http://localhost:8000/shop/. Click the &#x27;Search lamps&#x27; textbox, type &#x27;Harbour&#x27; and press Enter. Expect only the Harbour Lantern article (£42.00) to be shown.</p>
+<p>On /shop/, typing &#x27;Harbour&#x27; into the Search lamps box and pressing Enter filtered the list in place to only the Harbour Lantern article at £42.00. Storm Lantern, Brass Table Lamp and Reading Lamp were no longer shown, and the URL stayed at /shop/.</p>
+<p><b>Learned:</b> Pressing Enter in the Search lamps textbox on /shop/ filters the list in place without a page change.</p>
+<p><b>Time:</b> 4 seconds<br><b>Estimated cost:</b> $0.0013<br><b>Model:</b> claude-haiku-5-5, 3 turns, 8 input, 732 output, 8207 cached tokens</p>
+<h2>What it looked at</h2><ul><li>http://localhost:8000/shop/</li></ul>
+<h2>What it looked for</h2><ul><li>Harbour Lantern: found</li><li>£42.00: found</li><li>Storm Lantern: found</li><li>Brass Table Lamp: found</li><li>Reading Lamp: found</li></ul>
+<h3>Where it started</h3><img loading=lazy src='images/de6f43b1c6fcff52.jpg'>
+<h3>1. goto: http://localhost:8000/shop/</h3>
+<img loading=lazy src='images/de6f43b1c6fcff52.jpg'>
+<h3>2. fill: Search lamps, Harbour</h3>
+<img loading=lazy src='images/57f1444818b438ad.jpg'>
+<h3>3. press: Enter</h3>
+<img loading=lazy src='images/64ec624716d3c4af.jpg'>
+<h3>4. check_text: Harbour Lantern</h3>
+<img loading=lazy src='images/64ec624716d3c4af.jpg'>
+<h3>5. check_text: £42.00</h3>
+<img loading=lazy src='images/64ec624716d3c4af.jpg'>
+<h3>6. check_gone: Storm Lantern</h3>
+<img loading=lazy src='images/64ec624716d3c4af.jpg'>
+<h3>7. check_gone: Brass Table Lamp</h3>
+<img loading=lazy src='images/64ec624716d3c4af.jpg'>
+<h3>8. check_gone: Reading Lamp</h3>
+<img loading=lazy src='images/64ec624716d3c4af.jpg'>
+<h2>Console errors and failed requests</h2><ul>
+<li>None.</li></ul>
+<h2>Test to rerun</h2><pre>from playwright.sync_api import Page, expect
+
+
+def test_scenario(page: Page) -&gt; None:
+    page.goto(&#x27;http://localhost:8000/shop/&#x27;)
+    page.goto(&#x27;http://localhost:8000/shop/&#x27;)
+    page.get_by_label(&#x27;Search lamps&#x27;, exact=True).or_(page.get_by_placeholder(&#x27;Search lamps&#x27;, exact=True)).first.fill(&#x27;Harbour&#x27;)
+    page.keyboard.press(&#x27;Enter&#x27;)
+    expect(page.get_by_text(&#x27;Harbour Lantern&#x27;).filter(visible=True).first).to_be_visible()
+    expect(page.get_by_text(&#x27;£42.00&#x27;).filter(visible=True).first).to_be_visible()
+    expect(page.get_by_text(&#x27;Storm Lantern&#x27;).filter(visible=True)).to_have_count(0)
+    expect(page.get_by_text(&#x27;Brass Table Lamp&#x27;).filter(visible=True)).to_have_count(0)
+    expect(page.get_by_text(&#x27;Reading Lamp&#x27;).filter(visible=True)).to_have_count(0)
+</pre>

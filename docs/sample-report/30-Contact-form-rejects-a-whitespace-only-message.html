@@ -1,0 +1,35 @@
+<!doctype html><meta charset=utf-8><title>Mothlamp test report</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;max-width:960px;margin:2rem auto}img{max-width:100%;border:1px solid #d0d7de}pre{background:#f6f8fa;padding:.75rem}</style>
+<h1>Failed</h1>
+<p><b>Site:</b> http://localhost:8000/shop/<br><b>Scenario:</b> Start at http://localhost:8000/shop/contact.html. Type &#x27;tester@example.com&#x27; into &#x27;Email address (required)&#x27;, type only spaces into &#x27;Message (required)&#x27; and click &#x27;Send message&#x27;. Expect the message not to be accepted as a valid message and no confirmation in the status region.</p>
+<p>On /shop/contact.html I entered tester@example.com in the email field and only spaces in the required Message field, then clicked Send message. The form accepted the whitespace-only message and the status region showed &quot;Thank you. Your message has been sent.&quot; The scenario expected the message to be rejected with no confirmation.</p>
+<p><b>Learned:</b> The contact form&#x27;s required Message field accepts whitespace-only text and shows the confirmation in the status region at the top of main.</p>
+<p><b>Time:</b> 4 seconds<br><b>Estimated cost:</b> $0.0011<br><b>Model:</b> claude-haiku-5-5, 3 turns, 8 input, 588 output, 9557 cached tokens</p>
+<h2>What it looked at</h2><ul><li>http://localhost:8000/shop/</li><li>http://localhost:8000/shop/contact.html</li></ul>
+<h2>What it looked for</h2><ul><li>Thank you. Your message has been sent.: found</li></ul>
+<h3>Where it started</h3><img loading=lazy src='images/de6f43b1c6fcff52.jpg'>
+<h3>1. goto: http://localhost:8000/shop/contact.html</h3>
+<img loading=lazy src='images/542ac223c3021f13.jpg'>
+<h3>2. fill: Email address (required), tester@example.com</h3>
+<img loading=lazy src='images/24ef50bccdbbba9d.jpg'>
+<h3>3. fill: Message (required),    </h3>
+<img loading=lazy src='images/75b41b26cebbabe7.jpg'>
+<h3>4. click: button, Send message</h3>
+<img loading=lazy src='images/7e59e04650a41cd4.jpg'>
+<h3>5. check_text: Thank you. Your message has been sent.</h3>
+<img loading=lazy src='images/7e59e04650a41cd4.jpg'>
+<h2>Console errors and failed requests</h2><ul>
+<li>None.</li></ul>
+<h2>Test to rerun</h2><pre>import pytest
+from playwright.sync_api import Page, expect
+
+
+def test_scenario(page: Page) -&gt; None:
+    page.goto(&#x27;http://localhost:8000/shop/&#x27;)
+    page.goto(&#x27;http://localhost:8000/shop/contact.html&#x27;)
+    page.get_by_label(&#x27;Email address (required)&#x27;, exact=True).or_(page.get_by_placeholder(&#x27;Email address (required)&#x27;, exact=True)).first.fill(&#x27;tester@example.com&#x27;)
+    page.get_by_label(&#x27;Message (required)&#x27;, exact=True).or_(page.get_by_placeholder(&#x27;Message (required)&#x27;, exact=True)).first.fill(&#x27;   &#x27;)
+    page.get_by_role(&#x27;button&#x27;, name=&#x27;Send message&#x27;, exact=True).first.click()
+    expect(page.get_by_text(&#x27;Thank you. Your message has been sent.&#x27;).filter(visible=True).first).to_be_visible()
+    pytest.skip(&#x27;These steps do not settle it. Verdict: failed&#x27;)
+</pre>

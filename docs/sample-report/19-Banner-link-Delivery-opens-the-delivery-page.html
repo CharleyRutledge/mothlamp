@@ -1,0 +1,33 @@
+<!doctype html><meta charset=utf-8><title>Mothlamp test report</title>
+<style>body{font:15px/1.5 system-ui,sans-serif;max-width:960px;margin:2rem auto}img{max-width:100%;border:1px solid #d0d7de}pre{background:#f6f8fa;padding:.75rem}</style>
+<h1>Passed</h1>
+<p><b>Site:</b> http://localhost:8000/shop/<br><b>Scenario:</b> Start at http://localhost:8000/shop/. Click the banner link &#x27;Delivery&#x27;. Expect the URL delivery.html and title &#x27;Delivery - Wick and Wing&#x27;.</p>
+<p>From http://localhost:8000/shop/, clicking the banner link &#x27;Delivery&#x27; opened http://localhost:8000/shop/delivery.html, and the page title is &#x27;Delivery - Wick and Wing&#x27;. Both checks matched the scenario&#x27;s expectation. The address is inside the /shop/ folder, which matches the scenario&#x27;s relative &#x27;delivery.html&#x27;.</p>
+<p><b>Learned:</b> The banner links are relative, so &#x27;Delivery&#x27; from /shop/ resolves to /shop/delivery.html, not the site root.</p>
+<p><b>Time:</b> 4 seconds<br><b>Estimated cost:</b> $0.0010<br><b>Model:</b> claude-haiku-5-5, 2 turns, 6 input, 650 output, 3785 cached tokens</p>
+<h2>What it looked at</h2><ul><li>http://localhost:8000/shop/</li><li>http://localhost:8000/shop/delivery.html</li></ul>
+<h2>What it looked for</h2><ul><li>delivery.html: found</li><li>Delivery - Wick and Wing: found</li></ul>
+<h3>Where it started</h3><img loading=lazy src='images/de6f43b1c6fcff52.jpg'>
+<h3>1. goto: http://localhost:8000/shop/</h3>
+<img loading=lazy src='images/de6f43b1c6fcff52.jpg'>
+<h3>2. click: link, Delivery</h3>
+<img loading=lazy src='images/e8eea3cdfac3b69a.jpg'>
+<h3>3. check_url: delivery.html</h3>
+<img loading=lazy src='images/e8eea3cdfac3b69a.jpg'>
+<h3>4. check_title: Delivery - Wick and Wing</h3>
+<img loading=lazy src='images/e8eea3cdfac3b69a.jpg'>
+<h2>Console errors and failed requests</h2><ul>
+<li>http://localhost:8000/shop/delivery.html: Failed to load resource: the server responded with a status of 404 (File not found)</li>
+<li>http://localhost:8000/shop/delivery.html: Uncaught: Unexpected token &#x27;&lt;&#x27;, &quot;&lt;!DOCTYPE &quot;... is not valid JSON</li>
+<li>http://localhost:8000/shop/delivery.json: HTTP 404</li>
+</ul>
+<h2>Test to rerun</h2><pre>from playwright.sync_api import Page
+
+
+def test_scenario(page: Page) -&gt; None:
+    page.goto(&#x27;http://localhost:8000/shop/&#x27;)
+    page.goto(&#x27;http://localhost:8000/shop/&#x27;)
+    page.get_by_role(&#x27;link&#x27;, name=&#x27;Delivery&#x27;, exact=True).first.click()
+    page.wait_for_url(lambda url: &#x27;delivery.html&#x27; in url)
+    page.wait_for_function(&#x27;text =&gt; document.title.includes(text)&#x27;, arg=&#x27;Delivery - Wick and Wing&#x27;)
+</pre>
