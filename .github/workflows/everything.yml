@@ -48,7 +48,18 @@ jobs:
         run: |
           mode=--yes
           if [ "$PLAN_ONLY" = "true" ]; then mode=--plan; fi
-          python scripts/cli.py all "$SITE" "$mode" --checks "$CHECKS"
+          set -o pipefail
+          status=0
+          python -u scripts/cli.py all "$SITE" "$mode" --checks "$CHECKS" | tee run.log || status=$?
+          result=$(grep "checks passed," run.log | tail -1 || true)
+          if [ -n "$result" ]; then
+            echo "$SITE: $result" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$status" = 1 ] && [ -n "$result" ]; then
+            echo "::warning title=Checks did not all pass::$SITE: $result"
+            exit 0
+          fi
+          exit "$status"
 
       - name: Upload the reports
         if: ${{ !cancelled() }}

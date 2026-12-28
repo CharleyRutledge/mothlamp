@@ -22,7 +22,7 @@ flowchart LR
 | Component | Purpose |
 |---|---|
 | `tests.yml` | Lints, runs the unit tests, builds the report, and comments |
-| `everything.yml` | Tests everything on a list of sites at once, or only plans it |
+| `everything.yml` | Tests everything on a list of sites at once; red only if Mothlamp cannot finish, not if a site fails a check |
 | `score.yml` | Runs ten checks with known answers, to see how often the verdict is right |
 | `agent.yml` | Runs the agent on demand, or the scenario list daily |
 | `scenarios.json` | The scenarios the agent runs when none is given |
