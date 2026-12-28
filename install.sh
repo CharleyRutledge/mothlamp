@@ -1,7 +1,7 @@
 set -euo pipefail
 
 main() {
-  local repo="${MOTHLAMP_REPO:-https://github.com/CharleyRutledge/Automated-Manual-Testing-Agent.git}"
+  local repo="${MOTHLAMP_REPO:-https://github.com/CharleyRutledge/mothlamp.git}"
   local home="${MOTHLAMP_HOME:-$HOME/.mothlamp}"
   local bin="${MOTHLAMP_BIN:-$HOME/.local/bin}"
 

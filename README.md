@@ -4,7 +4,7 @@
 
 Draws your bugs into the light.
 
-[![Tests](https://github.com/CharleyRutledge/Automated-Manual-Testing-Agent/actions/workflows/tests.yml/badge.svg)](https://github.com/CharleyRutledge/Automated-Manual-Testing-Agent/actions/workflows/tests.yml)
+[![Tests](https://github.com/CharleyRutledge/mothlamp/actions/workflows/tests.yml/badge.svg)](https://github.com/CharleyRutledge/mothlamp/actions/workflows/tests.yml)
 
 Manual testing is slow and hard to show. This project has an agent that tests a website from a plain-English
 scenario, and a test suite that shows on every pull request what was checked and how the pages looked.
@@ -25,13 +25,13 @@ You need git, Python 3.11 or newer and an Anthropic API key.
 macOS, Linux or WSL:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/CharleyRutledge/Automated-Manual-Testing-Agent/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/CharleyRutledge/mothlamp/main/install.sh | bash
 ```
 
 Windows PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/CharleyRutledge/Automated-Manual-Testing-Agent/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/CharleyRutledge/mothlamp/main/install.ps1 | iex
 ```
 
 Then run it from any folder:
@@ -156,8 +156,8 @@ the page is visible to anyone. To turn it on:
 Needs Python 3.11 or newer.
 
 ```bash
-git clone https://github.com/CharleyRutledge/Automated-Manual-Testing-Agent.git
-cd Automated-Manual-Testing-Agent
+git clone https://github.com/CharleyRutledge/mothlamp.git
+cd mothlamp
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt

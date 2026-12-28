@@ -1,4 +1,4 @@
-module(name = "automated_manual_testing")
+module(name = "mothlamp")
 
 bazel_dep(name = "rules_python", version = "2.5.2")
 

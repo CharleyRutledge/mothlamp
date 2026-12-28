@@ -1,6 +1,6 @@
 & {
     $ErrorActionPreference = "Stop"
-    $repo = if ($env:MOTHLAMP_REPO) { $env:MOTHLAMP_REPO } else { "https://github.com/CharleyRutledge/Automated-Manual-Testing-Agent.git" }
+    $repo = if ($env:MOTHLAMP_REPO) { $env:MOTHLAMP_REPO } else { "https://github.com/CharleyRutledge/mothlamp.git" }
     $target = if ($env:MOTHLAMP_HOME) { $env:MOTHLAMP_HOME } else { Join-Path $env:LOCALAPPDATA "mothlamp\app" }
     $bin = if ($env:MOTHLAMP_BIN) { $env:MOTHLAMP_BIN } else { Join-Path $env:LOCALAPPDATA "mothlamp\bin" }
 
