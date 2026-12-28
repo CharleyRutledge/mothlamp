@@ -6,8 +6,12 @@ Draws your bugs into the light.
 
 [![Tests](https://github.com/CharleyRutledge/mothlamp/actions/workflows/tests.yml/badge.svg)](https://github.com/CharleyRutledge/mothlamp/actions/workflows/tests.yml)
 
-Test any website by saying what to check in plain English. Claude drives a real browser, verifies the result,
-and saves the steps as a test you can rerun without Claude.
+Test any website by saying what to check in plain English, or ask it to test everything. Claude drives a real
+browser, verifies the result, and saves the steps as a test you can rerun without Claude.
+
+- **One check:** describe it, and watch it run
+- **Everything:** it explores the site, plans the checks, runs them and tests the API calls it saw
+- **Honest results:** passed, failed or could not check, with a screenshot of every step
 
 ![The agent carrying out a scenario on a shop](docs/images/agent.gif)
 
@@ -35,16 +39,18 @@ Run the same line again to update.
 mothlamp
 ```
 
-Give it a website, then type what to test:
+Give it a website, then type what to test, or `everything`:
 
 ```text
 > log in as jane with password secret123 and check that the dashboard is shown
+> everything, log in as jane with password secret123
 ```
 
 ![A moth beside an oil lamp in the terminal](docs/images/moth.png)
 
 | At the `>` prompt | What it does |
 |---|---|
+| `everything` | Test the whole site |
 | `/site <address>` | Test another website |
 | `/show` | Show or hide the browser |
 | `/report` | Open the last report |
@@ -65,8 +71,11 @@ The welcome picture holds still. A small moth moves its wings while the agent wo
 
 ## Test everything
 
-Type `everything` at the prompt, or run `mothlamp all <address>`. To give it a test login, add it after the word:
-`everything, log in as jane with password secret123`.
+Type `everything` at the prompt, or run:
+
+```bash
+mothlamp all https://your-site.com --note "log in as jane with password secret123"
+```
 
 1. It explores up to 40 pages of the site.
 2. Claude plans a check for every feature it found, and shows the list with an estimated cost.
@@ -74,21 +83,41 @@ Type `everything` at the prompt, or run `mothlamp all <address>`. To give it a t
 4. It records console errors, failed requests and the API calls the site makes.
 5. It sends the site's own GET calls again to check they answer, and writes them to `test_api.py`.
 
-Claude Haiku runs the checks. To spend less, add `--checks 10` to run only the most important.
+| Option | What it does |
+|---|---|
+| `--plan` | Show the plan and stop |
+| `--checks 10` | Run only the 10 most important |
+| `--pages 80` | Explore more pages |
+| `--yes` | Run without asking |
 
-Each check ends as passed, failed or could not check. Only failed means the site was seen to behave differently.
+It does not sign in while exploring, so pages behind a login are planned only from your note. It does not place
+orders, pay or delete, and it does not send POST or DELETE calls again. The report lists what was not covered.
 
-The report lists what was not covered. It does not place orders, pay or delete, and it does not send POST or
-DELETE calls again.
+## Verdicts
+
+| Verdict | Meaning |
+|---|---|
+| passed | It checked the result and the site behaved as described |
+| failed | It saw the site behave differently |
+| could not check | It could not carry out or observe the check, so this says nothing about the site |
+
+Read a failure before filing it: a check can expect something the site was never meant to do.
+
+## What it can do
+
+Click, type, choose from lists, press keys, hover, resize the window, follow new tabs, upload a small text
+file, answer pop-up boxes and see which element has keyboard focus. Links to other websites are not loaded; it
+checks that they lead to the right address.
+
+It cannot drag and drop, test mobile apps or judge how a page looks.
 
 ## What you get
 
-Each run writes a `report.html` with a screenshot of every step, a `recording.gif`, and a `test_scenario.py`
-that replays the steps. It records the time taken, the pages visited, what was checked and an estimated cost,
-worked out from list prices.
+Each check writes a `report.html` with a screenshot of every step, a `recording.gif`, and a `test_scenario.py`
+that replays the steps. Testing everything adds one summary report, `apis.json` and `test_api.py`.
 
-The agent cannot open pages outside the site you give it, and a pass is only accepted if it verified something
-on the page. Page content is sent to Claude, so test only sites you are allowed to test.
+Claude Haiku does the work. A simple check costs a fraction of a cent, and `mothlamp history` shows the time
+and estimated cost of your runs. Page content is sent to Claude, so test only sites you are allowed to test.
 
 ## Development
 
@@ -110,6 +139,9 @@ ruff format --check .
 yamllint --strict .
 python scripts/lint.py
 ```
+
+A pull request from the owner or Dependabot merges by itself once Tests and Install pass; keep it a draft to hold
+it back.
 
 On every pull request, GitHub Actions posts a report of what changed, why, what was tested, the unit test results
 and the changed files. The description needs **What changed**, **Why** and **What was tested**.
