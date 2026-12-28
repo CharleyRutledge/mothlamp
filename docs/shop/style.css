@@ -1,0 +1,21 @@
+:root { --ink: #2b2118; --paper: #fbf6ec; --amber: #b45309; --line: #e3d6bf; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 Georgia, serif; }
+header, main, footer { max-width: 980px; margin: 0 auto; padding: 1.1rem 1.5rem; }
+header { display: flex; flex-wrap: wrap; gap: 1.5rem; align-items: baseline; border-bottom: 1px solid var(--line); }
+header strong { font-size: 1.5rem; margin-right: auto; }
+a { color: var(--amber); }
+h1 { font-size: 1.8rem; margin: 1rem 0; }
+.goods { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1.2rem; }
+.goods article { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem; }
+.goods h2 { font-size: 1.15rem; margin: .5rem 0 0; }
+.goods svg { display: block; height: 96px; margin: 0 auto; }
+button { background: var(--amber); color: #fff; border: 0; border-radius: 6px; padding: .55rem 1rem; font: inherit; cursor: pointer; }
+input, textarea { font: inherit; padding: .45rem .6rem; border: 1px solid #b9a98c; border-radius: 6px; background: #fff; }
+input[type="number"] { width: 5rem; }
+label { display: block; margin: .8rem 0 .25rem; }
+textarea { width: 100%; max-width: 30rem; height: 7rem; display: block; margin-bottom: 1rem; }
+table { width: 100%; border-collapse: collapse; background: #fff; }
+th, td { text-align: left; padding: .7rem; border: 1px solid var(--line); }
+.total { font-size: 1.4rem; font-weight: bold; }
+footer { color: #6f5f4a; font-size: .9rem; border-top: 1px solid var(--line); margin-top: 2rem; }
