@@ -5,9 +5,11 @@ import os
 import subprocess
 import sys
 import webbrowser
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
 
+import installer
 import mascot
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,10 +27,25 @@ def paint(text: str, color: str) -> str:
     return f"\033[{COLORS[color]}m{text}\033[0m"
 
 
+def boxed(lines: list[str]) -> str:
+    try:
+        "\u256d\u256e\u2570\u256f\u2502\u2500".encode(sys.stdout.encoding or "ascii")
+        corners, side, flat = "\u256d\u256e\u2570\u256f", "\u2502", "\u2500"
+    except (UnicodeEncodeError, LookupError):
+        corners, side, flat = "++++", "|", "-"
+    width = max(len(line) for line in lines) + 2
+    body = [f"{side} {line.ljust(width - 1)}{side}" for line in lines]
+    return "\n".join([corners[0] + flat * width + corners[1], *body, corners[2] + flat * width + corners[3]])
+
+
 def banner() -> None:
     mascot.greet()
-    print(paint("\n          m o t h l a m p", "bold"))
-    print(paint("    draws your bugs into the light\n", "dim"))
+    print()
+    print(
+        boxed(
+            ["Mothlamp  draws your bugs into the light", "Say what to test in plain English. /help for more."]
+        )
+    )
 
 
 def step_line(number: int, action: str, ok: bool) -> str:
@@ -36,25 +53,75 @@ def step_line(number: int, action: str, ok: bool) -> str:
     return f"  {number:>2}  {mark}  {action}"
 
 
-def ask(question: str, default: str = "") -> str:
-    hint = paint(f" [{default}]", "dim") if default else ""
-    return input(f"{paint('?', 'amber')} {question}{hint} ").strip() or default
+HELP = """  Type what to test, such as: log in and check that the dashboard is shown
+
+  /site <address>  test another website
+  /show            show or hide the browser
+  /report          open the last report
+  /history         time and cost of your runs
+  /quit            leave"""
+
+
+@dataclass
+class Session:
+    site: str = DEFAULT_SITE
+    show: bool = True
+    over: bool = False
+
+
+def is_address(text: str) -> bool:
+    return urlparse(text).scheme in ("http", "https") and " " not in text
+
+
+def command(session: Session, text: str) -> None:
+    name, _, value = text.partition(" ")
+    value = value.strip()
+    if name in ("/quit", "/exit"):
+        session.over = True
+    elif name == "/site" and is_address(value):
+        session.site = value
+        print(paint(f"  Testing {value}", "dim"))
+    elif name == "/site":
+        print(paint("  Use /site followed by an address that starts with http:// or https://", "red"))
+    elif name == "/show":
+        session.show = not session.show
+        print(paint(f"  The browser is {'shown' if session.show else 'hidden'}.", "dim"))
+    elif name == "/report" and (OUT / "report.html").is_file():
+        webbrowser.open((OUT / "report.html").as_uri())
+    elif name == "/report":
+        print(paint("  There is no report yet.", "dim"))
+    elif name == "/history":
+        open_history()
+    else:
+        print(HELP)
+
+
+def prompt() -> str:
+    return input(f"\n{paint('>', 'amber')} ").strip()
 
 
 def setup() -> int:
-    steps = [
-        [sys.executable, "-m", "venv", str(VENV)],
-        [str(VENV_PYTHON), "-m", "pip", "install", "--quiet", "--require-hashes", "-r", "requirements.txt"],
-        [str(VENV_PYTHON), "-m", "playwright", "install", "chromium"],
+    python = str(VENV_PYTHON)
+    pip = [
+        python,
+        "-m",
+        "pip",
+        "install",
+        "--disable-pip-version-check",
+        "--require-hashes",
+        "-r",
+        "requirements.txt",
     ]
-    for label, command in zip(
-        ["Creating .venv", "Installing packages", "Installing the browser"], steps, strict=True
-    ):
-        print(paint(label, "amber"))
-        if subprocess.call(command, cwd=ROOT):
-            print(paint(f"{label} failed.", "red"), file=sys.stderr)
-            return 1
-    print(paint(f"Ready. Start with: {COMMAND}", "green"))
+    steps = [
+        ("Preparing", 5, [sys.executable, "-m", "venv", str(VENV)]),
+        ("Installing packages", 35, pip),
+        ("Downloading the browser", 60, [python, "-m", "playwright", "install", "chromium"]),
+    ]
+    if installer.install(steps, ROOT, ROOT / "setup.log"):
+        return 1
+    print(paint("Mothlamp is ready.", "green"))
+    if COMMAND != "mothlamp":
+        print(f"Start with: {COMMAND}")
     return 0
 
 
@@ -108,21 +175,31 @@ def run(items: list[dict], show: bool) -> int:
 
 def interactive() -> int:
     banner()
-    site, code = DEFAULT_SITE, 0
-    scenario = "Add Falcon 9 to the cart and check the total includes VAT"
+    session, code = Session(), 0
+    print(f"\nWhich website? {paint(f'Press Enter for {DEFAULT_SITE}', 'dim')}")
     while True:
-        site = ask("Which website?", site)
-        if urlparse(site).scheme not in ("http", "https"):
-            print(paint("The address must start with http:// or https://", "red"))
-            site = DEFAULT_SITE
-            continue
-        scenario = ask("What should be tested?", scenario)
-        show = ask("Watch the browser? y/n", "y").lower().startswith("y")
-        code = run([{"name": "", "url": site, "scenario": scenario}], show)
-        if code != 2 and ask("Open the report? y/n", "y").lower().startswith("y"):
-            webbrowser.open((OUT / "report.html").as_uri())
-        if not ask("Test something else? y/n", "n").lower().startswith("y"):
-            return code
+        answer = prompt()
+        if not answer or is_address(answer):
+            session.site = answer or DEFAULT_SITE
+            break
+        if answer.startswith("/"):
+            command(session, answer)
+            if session.over:
+                return code
+        else:
+            print(paint("  An address starts with http:// or https://", "red"))
+    print(f"\nWhat should I test on {session.site}?")
+    while not session.over:
+        answer = prompt()
+        if answer.startswith("/") or answer in ("quit", "exit"):
+            command(session, answer if answer.startswith("/") else "/quit")
+        elif is_address(answer):
+            command(session, f"/site {answer}")
+        elif answer:
+            code = run([{"name": "", "url": session.site, "scenario": answer}], session.show)
+            if code != 2:
+                print(paint("\n  /report opens the full report. Type another test, or /quit.", "dim"))
+    return code
 
 
 def open_history() -> int:

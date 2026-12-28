@@ -44,6 +44,7 @@ flowchart LR
 | `install.sh`, `install.ps1` | One-line install on macOS, Linux and Windows |
 | `install.yml` | Runs both installers and uninstall on the three systems for every change |
 | `uninstall.py` | Removes an installed copy, and refuses to delete a cloned one |
+| `installer.py` | The progress bar shown while setup installs packages and the browser |
 | `agent.py` | Lets Claude drive the browser, then writes a report and a replayable test |
 | `BUILD.bazel` | One test target for each test file, screen size, and browser |
 | `screens.bzl` | The screen sizes |
@@ -60,6 +61,7 @@ flowchart LR
 | `test_cli.py` | Tests the command line tool |
 | `test_mascot.py` | Tests the terminal moth |
 | `test_uninstall.py` | Tests what uninstall deletes and refuses to delete |
+| `test_installer.py` | Tests the setup progress and failure messages |
 | `test_report.py` | Tests flaky detection, slow pages, and visual comparison |
 | `lint.py` | Rejects comments, emojis, and components missing from this page |
 | `dependabot.yml` | Opens weekly update pull requests |

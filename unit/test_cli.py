@@ -16,3 +16,15 @@ def test_a_bad_address_is_refused(monkeypatch: pytest.MonkeyPatch, tmp_path) -> 
     monkeypatch.setattr(cli, "VENV_PYTHON", tmp_path / "python")
     with pytest.raises(SystemExit):
         cli.main(["run", "shop.test", "Look"])
+
+
+def test_slash_commands_change_the_session(capsys: pytest.CaptureFixture) -> None:
+    session = cli.Session()
+    cli.command(session, "/site https://shop.test/")
+    cli.command(session, "/show")
+    cli.command(session, "/quit")
+    assert (session.site, session.show, session.over) == ("https://shop.test/", False, True)
+
+
+def test_the_welcome_box_lines_up() -> None:
+    assert len({len(line) for line in cli.boxed(["short", "a longer line"]).splitlines()}) == 1

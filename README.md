@@ -44,7 +44,7 @@ Running the install line again updates it, and `mothlamp uninstall` removes it. 
 `./mothlamp`.
 
 Mothlamp greets you with a moth beside an oil lamp, asks what to test, shows the browser working, and
-prints each step.
+prints each step. Type a test at the `>` prompt, or `/help` for the commands.
 
 ![A moth flying around an oil lamp in the terminal](docs/images/moth.png)
 

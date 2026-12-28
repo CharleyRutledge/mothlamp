@@ -5,6 +5,7 @@ main() {
   local home="${MOTHLAMP_HOME:-$HOME/.mothlamp}"
   local bin="${MOTHLAMP_BIN:-$HOME/.local/bin}"
 
+  echo "Installing Mothlamp"
   command -v git >/dev/null || fail "Mothlamp needs git."
   python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null ||
     fail "Mothlamp needs Python 3.11 or newer: https://www.python.org/downloads/"
@@ -20,8 +21,8 @@ main() {
   MOTHLAMP_COMMAND=mothlamp python3 "$home/scripts/cli.py" setup
 
   case ":$PATH:" in
-  *":$bin:"*) ;;
-  *) printf '\nAdd this line to your shell profile, then open a new terminal:\n  export PATH="%s:$PATH"\n' "$bin" ;;
+  *":$bin:"*) echo "Type: mothlamp" ;;
+  *) printf '\nAdd this line to your shell profile, open a new terminal, then type mothlamp:\n  export PATH="%s:$PATH"\n' "$bin" ;;
   esac
 }
 

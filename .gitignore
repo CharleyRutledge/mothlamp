@@ -6,5 +6,6 @@ __pycache__/
 .ruff_cache/
 test-results*/
 report/
+setup.log
 bazel-*
 MODULE.bazel.lock

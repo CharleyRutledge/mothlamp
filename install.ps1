@@ -4,6 +4,7 @@
     $target = if ($env:MOTHLAMP_HOME) { $env:MOTHLAMP_HOME } else { Join-Path $env:LOCALAPPDATA "mothlamp\app" }
     $bin = if ($env:MOTHLAMP_BIN) { $env:MOTHLAMP_BIN } else { Join-Path $env:LOCALAPPDATA "mothlamp\bin" }
 
+    Write-Host "Installing Mothlamp"
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
         throw "Mothlamp needs git: https://git-scm.com/downloads/win"
     }
@@ -32,7 +33,11 @@
     $saved = [Environment]::GetEnvironmentVariable("Path", "User")
     if (($saved -split ";") -notcontains $bin) {
         [Environment]::SetEnvironmentVariable("Path", "$saved;$bin", "User")
-        $env:Path = "$env:Path;$bin"
-        Write-Host "Added $bin to your PATH."
+    }
+    if (($env:Path -split ";") -notcontains $bin) { $env:Path = "$env:Path;$bin" }
+    if ($PSCommandPath) {
+        Write-Host "Open a new PowerShell window, then type: mothlamp"
+    } else {
+        Write-Host "Type: mothlamp"
     }
 }
