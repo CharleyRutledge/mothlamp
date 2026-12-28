@@ -164,6 +164,17 @@ pip-compile --generate-hashes --no-header --no-annotate --strip-extras -o requir
 
 Each agent run is billed to your key.
 
+## Contributing
+
+Bug reports and pull requests are welcome. Read [how to contribute](CONTRIBUTING.md) first. Only the owner
+approves and merges changes.
+
+## License
+
+[Apache License 2.0](LICENSE). You may use, change and share Mothlamp, including commercially. If you share it
+or something built from it, include the license and keep the credit in [NOTICE](NOTICE). If it helps your work,
+a mention of Mothlamp is appreciated.
+
 ## More
 
 - [System design](docs/system-design.md)
