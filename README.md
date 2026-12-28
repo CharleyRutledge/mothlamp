@@ -54,6 +54,7 @@ Give it a website, then type what to test:
 | Command | What it does |
 |---|---|
 | `mothlamp run <address> "<scenario>" --show` | Test one scenario |
+| `mothlamp all <address>` | Test everything on a site |
 | `mothlamp history` | Time and cost of your runs |
 | `mothlamp uninstall` | Remove the program, the command, your reports and the browsers it downloaded |
 
@@ -61,6 +62,20 @@ Give it a website, then type what to test:
 
 The welcome picture holds still. A small moth moves its wings while the agent works; set `MOTHLAMP_STILL` to
 `1` to stop that too.
+
+## Test everything
+
+Type `everything` at the prompt, or run `mothlamp all <address>`. To give it a test login, add it after the word:
+`everything, log in as jane with password secret123`.
+
+1. It explores up to 40 pages of the site.
+2. Claude plans a check for every feature it found, and shows the list with an estimated cost.
+3. After you say yes, it runs each check and gives each its own verdict.
+4. It records console errors, failed requests and the API calls the site makes.
+5. It sends the site's own GET calls again to check they answer, and writes them to `test_api.py`.
+
+The report lists what was not covered. It does not place orders, pay or delete, and it does not send POST or
+DELETE calls again.
 
 ## What you get
 

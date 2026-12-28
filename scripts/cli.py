@@ -2,6 +2,7 @@ import argparse
 import getpass
 import itertools
 import os
+import re
 import subprocess
 import sys
 import webbrowser
@@ -17,6 +18,7 @@ VENV = ROOT / ".venv"
 VENV_PYTHON = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 OUT = ROOT / "report" / "agent"
 COMMAND = os.environ.get("MOTHLAMP_COMMAND", "./mothlamp")
+EVERYTHING = re.compile(r"^(/all|(test )?everything)\b[ ,:.-]*(.*)$", re.I)
 COLORS = {"amber": "38;5;214", "green": "38;5;78", "red": "38;5;203", "dim": "2", "bold": "1"}
 
 
@@ -54,6 +56,7 @@ def step_line(number: int, action: str, ok: bool) -> str:
 
 HELP = """  Type what to test, such as: log in and check that the dashboard is shown
 
+  everything       explore the site, plan every check, run them and test its APIs
   /site <address>  test another website
   /show            show or hide the browser
   /report          open the last report
@@ -85,14 +88,58 @@ def command(session: Session, text: str) -> None:
     elif name == "/show":
         session.show = not session.show
         print(paint(f"  The browser is {'shown' if session.show else 'hidden'}.", "dim"))
-    elif name == "/report" and (OUT / "report.html").is_file():
-        webbrowser.open((OUT / "report.html").as_uri())
+    elif name == "/report" and (report := last_report()):
+        webbrowser.open(report.as_uri())
     elif name == "/report":
         print(paint("  There is no report yet.", "dim"))
     elif name == "/history":
         open_history()
     else:
         print(HELP)
+
+
+def last_report() -> Path | None:
+    reports = list(OUT.rglob("report.html")) if OUT.is_dir() else []
+    return max(reports, key=lambda path: path.stat().st_mtime, default=None)
+
+
+def approve(checks: list[dict], cost: float, yes: bool = False) -> bool:
+    print()
+    for number, check in enumerate(checks, 1):
+        print(f"  {number:>3}. {check['name']}")
+    print(f"\n  {len(checks)} checks, about ${cost:.2f}.")
+    return yes or input("  Run them all? [y/N] ").strip().lower() in ("y", "yes")
+
+
+def everything(url: str, show: bool, note: str = "", yes: bool = False, pages: int = 0) -> int:
+    import agent
+    import anthropic
+    import audit
+    from playwright.sync_api import Error, sync_playwright
+
+    claude = client()
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(**agent.launch_options(), headless=not show)
+        try:
+            return audit.run(
+                browser,
+                claude,
+                url,
+                OUT / "everything",
+                OUT / "history.jsonl",
+                note,
+                lambda checks, cost: approve(checks, cost, yes),
+                print,
+                pages or audit.MAX_PAGES,
+            )
+        except (anthropic.AnthropicError, TypeError) as error:
+            print(paint(f"\nCould not call Claude. Check your API key. {error}", "red"), file=sys.stderr)
+            return 2
+        except Error as error:
+            print(paint(f"\nThe browser could not do that: {error.message}", "red"), file=sys.stderr)
+            return 2
+        finally:
+            browser.close()
 
 
 def prompt() -> str:
@@ -195,6 +242,8 @@ def interactive() -> int:
             command(session, answer if answer.startswith("/") else "/quit")
         elif is_address(answer):
             command(session, f"/site {answer}")
+        elif match := EVERYTHING.match(answer):
+            code = everything(session.site, session.show, match.group(3))
         elif answer:
             code = run([{"name": "", "url": session.site, "scenario": answer}], session.show)
             if code != 2:
@@ -221,6 +270,12 @@ def parser() -> argparse.ArgumentParser:
     one = commands.add_parser("run", help="test one scenario")
     one.add_argument("url")
     one.add_argument("scenario")
+    whole = commands.add_parser("all", help="explore a site, test every feature and its APIs")
+    whole.add_argument("url")
+    whole.add_argument("--note", default="", help="what it needs, such as a test login")
+    whole.add_argument("--yes", action="store_true", help="run the plan without asking")
+    whole.add_argument("--pages", type=int, default=0, help="most pages to explore (default 40)")
+    whole.add_argument("--show", action="store_true", help="watch the browser")
     saved = commands.add_parser("scenarios", help="run every scenario in scenarios.json")
     for command in (one, saved):
         command.add_argument("--show", action="store_true", help="watch the browser")
@@ -252,6 +307,10 @@ def main(arguments: list[str] | None = None) -> int:
             import agent
 
             return run(agent.load_scenarios(ROOT / "scenarios.json"), args.show)
+        if args.command == "all":
+            if not is_address(args.url):
+                top.error("the address must start with http:// or https://")
+            return everything(args.url, args.show, args.note, args.yes, args.pages)
         if args.command == "run":
             if urlparse(args.url).scheme not in ("http", "https"):
                 top.error("the address must start with http:// or https://")

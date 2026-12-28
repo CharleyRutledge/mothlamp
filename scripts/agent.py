@@ -14,6 +14,7 @@ from urllib.parse import urljoin, urlparse
 
 import anthropic
 import usage
+import watch
 from PIL import Image
 from playwright.sync_api import Browser, Error, Page, Route, expect, sync_playwright
 
@@ -76,6 +77,7 @@ class Outcome:
     tokens: dict[str, int] = field(default_factory=lambda: dict.fromkeys(usage.TOKEN_FIELDS, 0))
     cost: float | None = 0.0
     listener: Callable[[Step], None] | None = None
+    seen: watch.Watch = field(default_factory=watch.Watch)
 
 
 def saw(outcome: Outcome, page: Page) -> None:
@@ -246,6 +248,10 @@ def report_page(url: str, scenario: str, outcome: Outcome) -> str:
         state = "" if step.ok else " (did not work)"
         parts.append(f"<h3>{number}. {html.escape(step.action)}{state}</h3>")
         parts.append(f"<img loading=lazy src='data:image/jpeg;base64,{data}'>")
+    problems = [*outcome.seen.console, *outcome.seen.failed]
+    parts.append("<h2>Console errors and failed requests</h2><ul>")
+    parts.extend(f"<li>{html.escape(where)}: {html.escape(what)}</li>" for where, what in problems)
+    parts.append("</ul>" if problems else "<li>None.</li></ul>")
     parts.append(f"<h2>Test to rerun</h2><pre>{html.escape(test_file(outcome.code))}</pre>")
     return "\n".join(parts)
 
@@ -310,6 +316,7 @@ def run_one(
 ) -> Outcome:
     page = browser.new_page()
     outcome = Outcome(listener=listener)
+    outcome.seen.attach(page)
     started = time.monotonic()
     try:
         run_agent(client, page, item["url"], item["scenario"], outcome)

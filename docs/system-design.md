@@ -31,6 +31,8 @@ flowchart LR
 | `mascot.py` | The still moth and lamp, and the small moth shown while the agent works |
 | `install.sh`, `install.ps1` | One-line install on macOS, Linux and Windows |
 | `install.yml` | Runs both installers and uninstall on the three systems for every change |
+| `audit.py` | Test everything: explores the site, plans checks, runs them and tests its APIs |
+| `watch.py` | Records console errors, failed requests and API calls |
 | `uninstall.py` | Removes an installed copy, and refuses to delete a cloned one |
 | `installer.py` | The progress bar shown while setup installs packages and the browser |
 | `agent.py` | Lets Claude drive the browser, then writes a report and a replayable test |
@@ -38,6 +40,7 @@ flowchart LR
 | `bazel_runner.py` | Starts pytest inside Bazel and chooses where results are written |
 | `conftest.py` | Records the test results for the report |
 | `pr_report.py` | Turns results, the diff, and the description into one HTML page |
+| `test_audit.py` | Tests exploring, planning, and API testing on a stand-in site |
 | `test_agent.py` | Tests the agent against a scripted stand-in for Claude |
 | `test_cli.py` | Tests the command line tool |
 | `test_mascot.py` | Tests the terminal moth |
