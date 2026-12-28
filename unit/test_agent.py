@@ -253,3 +253,24 @@ def test_stray_tags_are_left_out_of_the_summary(page: Page) -> None:
     claude = ScriptedClaude(("finish", {"result": "failed", "summary": "No pricing.</summary>"}))
 
     assert agent.run_agent(claude, page, SITE, "Look").summary == "No pricing."
+
+
+def test_what_is_learned_on_one_run_is_given_to_the_next(page: Page, tmp_path: Path) -> None:
+    class Served:
+        def new_page(self):
+            fresh = page.context.browser.new_page()
+            serve(fresh)
+            return fresh
+
+    def finish(learned: str) -> ScriptedClaude:
+        return ScriptedClaude(("finish", {"result": "blocked", "summary": "Looked.", "learned": learned}))
+
+    item = {"name": "", "url": SITE, "scenario": "Look"}
+    history = tmp_path / "history.jsonl"
+    first, second = finish("Send is under the Name field."), finish("")
+
+    agent.run_one(Served(), first, item, tmp_path / "one", history)
+    agent.run_one(Served(), second, item, tmp_path / "two", history)
+
+    assert "under the Name field" not in first.requests[0]["messages"][0]["content"]
+    assert "under the Name field" in second.requests[0]["messages"][0]["content"]

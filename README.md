@@ -66,6 +66,8 @@ your API key when it first needs it, and asks again if the key is refused.
 | `mothlamp all <address>` | Test everything on a site |
 | `mothlamp again` | Run the last test or checks again from their saved steps |
 | `mothlamp update` | Get the newest version |
+| `mothlamp learned <address>` | What it remembers about a site |
+| `mothlamp forget <address>` | Erase those notes |
 | `mothlamp history` | Time and cost of your runs |
 | `mothlamp uninstall` | Remove the program, the command, your reports and the browsers it downloaded |
 
@@ -107,6 +109,23 @@ orders, pay or delete, and it does not send POST or DELETE calls again. The repo
 | could not check | It could not carry out or observe the check, so this says nothing about the site |
 
 Read a failure before filing it: a check can expect something the site was never meant to do.
+
+## It learns your site
+
+After a test, Mothlamp notes how to get around the site, such as where something is or how a control has to be
+used, and gives those notes to later tests and plans. It keeps up to 20 per site on your computer. Text you
+typed into the site and email addresses are left out.
+
+```bash
+mothlamp learned https://your-site.com
+```
+
+```bash
+mothlamp forget https://your-site.com
+```
+
+The notes come from what Claude read on the pages, so they can be wrong. Forget them if results look odd, or
+after the site changes a lot.
 
 ## What it can do
 

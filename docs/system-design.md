@@ -39,6 +39,7 @@ flowchart LR
 | `watch.py` | Records console errors, failed requests and API calls |
 | `uninstall.py` | Removes an installed copy, and refuses to delete a cloned one |
 | `update.py` | Checks for a newer version and downloads it |
+| `lessons.py` | Remembers how to get around each site |
 | `installer.py` | The progress bar shown while setup installs packages and the browser |
 | `agent.py` | Lets Claude drive the browser, then writes a report and a replayable test |
 | `BUILD.bazel` | One test target for each unit test file |
@@ -50,6 +51,7 @@ flowchart LR
 | `test_cli.py` | Tests the command line tool |
 | `test_mascot.py` | Tests the terminal moth |
 | `test_update.py` | Tests noticing and downloading a new version |
+| `test_lessons.py` | Tests what is remembered and what is left out |
 | `test_uninstall.py` | Tests what uninstall deletes and refuses to delete |
 | `test_installer.py` | Tests the setup progress and failure messages |
 | `lint.py` | Rejects comments, emojis, and components missing from this page |

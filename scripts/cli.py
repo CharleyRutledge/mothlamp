@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import installer
+import lessons
 import mascot
 import update
 
@@ -64,6 +65,8 @@ HELP = """  Type what to test, such as: log in and check that the dashboard is s
   /site <address>  test another website
   /show            show or hide the browser
   /report          open the last report
+  /learned         what it remembers about this site
+  /forget          forget what it remembers about this site
   /history         time and cost of your runs
   /quit            leave"""
 
@@ -110,10 +113,29 @@ def command(session: Session, text: str) -> None:
         webbrowser.open(report.as_uri())
     elif name == "/report":
         print(paint("  There is no report yet.", "dim"))
+    elif name == "/learned":
+        learned(session.site)
+    elif name == "/forget":
+        forget(session.site)
     elif name == "/history":
         open_history()
     else:
         print(HELP)
+
+
+def learned(url: str) -> int:
+    notes = lessons.load(lessons.path_for(OUT / "history.jsonl"), url)
+    for note in notes:
+        print(f"  - {note}")
+    if not notes:
+        print(paint("  Nothing is remembered about this site yet.", "dim"))
+    return 0
+
+
+def forget(url: str) -> int:
+    gone = lessons.forget(lessons.path_for(OUT / "history.jsonl"), url)
+    print(paint("  Forgotten." if gone else "  There was nothing to forget.", "dim"))
+    return 0
 
 
 def last_report() -> Path | None:
@@ -433,6 +455,9 @@ def parser() -> argparse.ArgumentParser:
     replay = commands.add_parser("again", help="run the last test or checks again from saved steps")
     replay.add_argument("--show", action="store_true", help="watch the browser")
     commands.add_parser("update", help="get the newest version")
+    for name, text in (("learned", "show"), ("forget", "erase")):
+        memory = commands.add_parser(name, help=f"{text} what it remembers about a site")
+        memory.add_argument("url")
     commands.add_parser("history", help="time and cost of the runs on this computer")
     remove = commands.add_parser("uninstall", help="remove Mothlamp and everything it downloaded")
     remove.add_argument("--yes", action="store_true", help="do not ask first")
@@ -461,6 +486,8 @@ def main(arguments: list[str] | None = None) -> int:
     try:
         if args.command == "again":
             return again(args.show)
+        if args.command in ("learned", "forget"):
+            return learned(args.url) if args.command == "learned" else forget(args.url)
         if args.command == "history":
             return open_history()
         if args.command == "scenarios":
