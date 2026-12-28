@@ -77,6 +77,11 @@ def test_everything_is_explored_planned_run_and_reported(browser: Browser, tmp_p
     assert apis["POST"]["result"] == "not replayed"
     assert "/api/items" in (tmp_path / "out" / "test_api.py").read_text()
 
+    again = audit.replay(Served(browser), tmp_path / "out", said.append)
+
+    assert [check["verdict"] for check in again] == ["passed"]
+    assert "Heading" in (tmp_path / "out" / "replay" / "report.html").read_text()
+
 
 def test_saying_no_to_the_plan_runs_nothing(browser: Browser, tmp_path: Path) -> None:
     claude = Claude()
@@ -112,3 +117,7 @@ def test_a_model_is_scored_against_the_known_answers() -> None:
 def test_the_cheap_model_is_not_sent_the_fallback_option() -> None:
     assert agent.fallback("claude-haiku-5-5") == {}
     assert agent.fallback("claude-sonnet-5-5")["fallbacks"] == "default"
+
+
+def test_a_long_summary_is_cut_between_words() -> None:
+    assert audit.shorten("word " * 60).endswith("word ...")

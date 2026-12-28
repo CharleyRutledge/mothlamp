@@ -357,7 +357,7 @@ def use_tool(tab: Tab, start: str, block, outcome: Outcome) -> dict:
 
 def finish(block, outcome: Outcome) -> None:
     checked = any(step.ok and step.action.startswith("check_") for step in outcome.steps)
-    outcome.summary = block.input["summary"]
+    outcome.summary = re.sub(r"</?summary>", "", block.input["summary"]).strip()
     outcome.verdict = VERDICTS.get(block.input["result"], UNKNOWN)
     if outcome.verdict == "passed" and not checked:
         outcome.verdict = UNKNOWN

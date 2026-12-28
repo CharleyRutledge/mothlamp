@@ -2,6 +2,7 @@ import contextlib
 import html
 import json
 import re
+import textwrap
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -224,7 +225,9 @@ def report(site: Site, checks: list[dict], apis: list[dict], seen: watch.Watch, 
         "<!doctype html><meta charset=utf-8><title>Mothlamp: everything</title>"
         "<style>body{font:15px/1.5 system-ui,sans-serif;max-width:1000px;margin:2rem auto}"
         "table{border-collapse:collapse;width:100%}td,th{border:1px solid #d0d7de;padding:.3rem .6rem;"
-        "text-align:left;vertical-align:top;overflow-wrap:anywhere}</style>"
+        "text-align:left;vertical-align:top;overflow-wrap:anywhere}"
+        ".checks td:nth-child(1){width:22%;overflow-wrap:break-word}"
+        ".checks td:nth-child(2),.checks td:nth-child(4),.checks th{white-space:nowrap}</style>"
     )
     rows = "".join(
         f"<tr><td>{html.escape(c['name'])}</td><td>{html.escape(c['verdict'])}</td>"
@@ -238,7 +241,8 @@ def report(site: Site, checks: list[dict], apis: list[dict], seen: watch.Watch, 
         f"<p>{tally(checks)}. {len(seen.console)} console errors, "
         f"{len(seen.failed)} failed requests, {len(apis)} API calls. "
         f"Estimated cost {usage.money(spent)}.</p>",
-        f"<h2>Checks</h2><table><tr><th>Check</th><th>Result</th><th>What happened</th><th></th></tr>"
+        "<h2>Checks</h2><table class=checks>"
+        "<tr><th>Check</th><th>Result</th><th>What happened</th><th></th></tr>"
         f"{rows}</table>",
         "<h2>Console errors</h2>",
         table(["Page", "Error"], [list(key) for key in seen.console]),
@@ -267,6 +271,46 @@ def write(out: Path, site: Site, checks: list[dict], apis: list[dict], seen: wat
     if code := api_test_file(apis):
         (out / "test_api.py").write_text(code, encoding="utf-8")
     return target
+
+
+def shorten(text: str) -> str:
+    return textwrap.shorten(text, 150, placeholder=" ...")
+
+
+def save_run(out: Path, checks: list[dict]) -> None:
+    saved = [{"name": check["name"], "folder": check["folder"]} for check in checks if check["folder"]]
+    (out / "run.json").write_text(json.dumps(saved, indent=1), encoding="utf-8")
+
+
+def replay(browser: Browser, out: Path, show_outcome: Callable[[str], None]) -> list[dict]:
+    checks = []
+    saved = json.loads((out / "run.json").read_text(encoding="utf-8"))
+    for number, item in enumerate(saved, 1):
+        folder = out / item["folder"]
+        show_outcome(f"\n  {number}/{len(saved)}  {item['name']}")
+        try:
+            run = json.loads((folder / "replay.json").read_text(encoding="utf-8"))
+            outcome = agent.replay(browser, run, folder)
+            verdict, summary = outcome.verdict, outcome.summary
+        except (OSError, ValueError, KeyError, TypeError, Error) as error:
+            verdict, summary = agent.UNKNOWN, str(error).splitlines()[0]
+        checks.append({**item, "verdict": verdict, "summary": summary})
+        show_outcome(f"         {verdict}: {shorten(summary)}")
+    write_replay(out / "replay" / "report.html", checks)
+    return checks
+
+
+def write_replay(target: Path, checks: list[dict]) -> None:
+    rows = "".join(
+        f"<li><b>{html.escape(check['verdict'])}</b> <a href='../{check['folder']}/report.html'>"
+        f"{html.escape(check['name'])}</a><br>{html.escape(check['summary'])}</li>"
+        for check in checks
+    )
+    page = (
+        f"<!doctype html><meta charset=utf-8><title>Mothlamp replay</title><p>{tally(checks)}.<ul>{rows}</ul>"
+    )
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(page, encoding="utf-8")
 
 
 def run(
@@ -314,9 +358,10 @@ def run(
                 say(f"         {agent.UNKNOWN}: {check['summary']}")
                 continue
             check.update(verdict=outcome.verdict, summary=outcome.summary, folder=folder)
+            save_run(out, checks)
             seen.add(outcome.seen)
             spent += outcome.cost or 0.0
-            say(f"         {outcome.verdict}: {outcome.summary[:150]}")
+            say(f"         {outcome.verdict}: {shorten(outcome.summary)}")
         say("\n  Testing the APIs")
         apis = test_apis(browser, list(seen.apis.values()), urlparse(site.url).netloc)
     finally:
