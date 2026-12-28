@@ -46,7 +46,7 @@ TEXT = {"type": "string"}
 TOOLS = [
     tool("goto", "Open a page of the site under test.", path=TEXT),
     tool("click", "Click an element by its role and accessible name.", role=TEXT, name=TEXT),
-    tool("fill", "Type into the field with this label.", label=TEXT, text=TEXT),
+    tool("fill", "Type into the field with this label or placeholder text.", label=TEXT, text=TEXT),
     tool("select", "Choose an option in the list with this label.", label=TEXT, option=TEXT),
     tool("press", "Press a key, such as Enter.", key=TEXT),
     tool("check_text", "Verify that this text is visible on the page.", text=TEXT),
@@ -104,8 +104,14 @@ def perform(page: Page, start: str, name: str, given: dict) -> str:
         page.get_by_role(given["role"], name=given["name"], exact=True).first.click()
         return f"page.get_by_role({given['role']!r}, name={given['name']!r}, exact=True).first.click()"
     if name == "fill":
-        page.get_by_label(given["label"], exact=True).first.fill(given["text"])
-        return f"page.get_by_label({given['label']!r}, exact=True).first.fill({given['text']!r})"
+        label = given["label"]
+        page.get_by_label(label, exact=True).or_(page.get_by_placeholder(label, exact=True)).first.fill(
+            given["text"]
+        )
+        found = (
+            f"page.get_by_label({label!r}, exact=True).or_(page.get_by_placeholder({label!r}, exact=True))"
+        )
+        return f"{found}.first.fill({given['text']!r})"
     if name == "select":
         page.get_by_label(given["label"], exact=True).first.select_option(label=given["option"])
         return (

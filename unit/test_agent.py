@@ -47,6 +47,20 @@ def test_a_checked_scenario_passes_and_becomes_a_test(page: Page) -> None:
     compile(code, "test_scenario.py", "exec")
 
 
+def test_a_field_with_only_a_placeholder_can_be_filled(page: Page) -> None:
+    body = '<input type="password" placeholder="Enter your password">'
+    page.route("**/*", lambda route: route.fulfill(content_type="text/html", body=body))
+    claude = ScriptedClaude(
+        ("fill", {"label": "Enter your password", "text": "secret"}),
+        ("finish", {"passed": False, "summary": "Typed."}),
+    )
+
+    outcome = agent.run_agent(claude, page, SITE, "Type a password")
+
+    assert outcome.steps[0].ok
+    assert page.get_by_placeholder("Enter your password").input_value() == "secret"
+
+
 def test_a_pass_without_a_check_is_not_accepted(page: Page) -> None:
     serve(page)
     claude = ScriptedClaude(("finish", {"passed": True, "summary": "Looks fine."}))
