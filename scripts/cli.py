@@ -103,15 +103,17 @@ def last_report() -> Path | None:
     return max(reports, key=lambda path: path.stat().st_mtime, default=None)
 
 
-def approve(checks: list[dict], cost: float, yes: bool = False) -> bool:
+def approve(checks: list[dict], cost: float, yes: bool | None = False) -> bool:
     print()
     for number, check in enumerate(checks, 1):
         print(f"  {number:>3}. {check['name']}")
     print(f"\n  {len(checks)} checks, about ${cost:.2f}.")
+    if yes is None:
+        return False
     return yes or input("  Run them all? [y/N] ").strip().lower() in ("y", "yes")
 
 
-def everything(url: str, show: bool, note: str = "", yes: bool = False, pages: int = 0) -> int:
+def everything(url: str, show: bool, note: str = "", yes: bool | None = False, pages: int = 0) -> int:
     import agent
     import anthropic
     import audit
@@ -274,6 +276,7 @@ def parser() -> argparse.ArgumentParser:
     whole.add_argument("url")
     whole.add_argument("--note", default="", help="what it needs, such as a test login")
     whole.add_argument("--yes", action="store_true", help="run the plan without asking")
+    whole.add_argument("--plan", action="store_true", help="explore and plan only, then stop")
     whole.add_argument("--pages", type=int, default=0, help="most pages to explore (default 40)")
     whole.add_argument("--show", action="store_true", help="watch the browser")
     saved = commands.add_parser("scenarios", help="run every scenario in scenarios.json")
@@ -310,7 +313,7 @@ def main(arguments: list[str] | None = None) -> int:
         if args.command == "all":
             if not is_address(args.url):
                 top.error("the address must start with http:// or https://")
-            return everything(args.url, args.show, args.note, args.yes, args.pages)
+            return everything(args.url, args.show, args.note, None if args.plan else args.yes, args.pages)
         if args.command == "run":
             if urlparse(args.url).scheme not in ("http", "https"):
                 top.error("the address must start with http:// or https://")

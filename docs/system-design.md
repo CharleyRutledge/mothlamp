@@ -22,6 +22,7 @@ flowchart LR
 | Component | Purpose |
 |---|---|
 | `tests.yml` | Lints, runs the unit tests, builds the report, and comments |
+| `everything.yml` | Tests everything on a list of sites at once, or only plans it |
 | `agent.yml` | Runs the agent on demand, or the scenario list daily |
 | `scenarios.json` | The scenarios the agent runs when none is given |
 | `usage.py` | Estimates the cost of each agent run and builds the history of all runs |

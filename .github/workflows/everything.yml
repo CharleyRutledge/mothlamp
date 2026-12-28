@@ -1,0 +1,55 @@
+name: Everything
+
+on:
+  workflow_dispatch:
+    inputs:
+      sites:
+        description: 'Addresses as a JSON list, such as ["https://your-site.com/"]'
+        required: true
+      plan_only:
+        description: Explore and plan, but run no checks
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  site:
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        url: ${{ fromJSON(inputs.sites) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - run: pip install --require-hashes -r requirements.txt
+
+      - name: Install the browser
+        run: playwright install --with-deps chromium
+
+      - name: Test everything
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SITE: ${{ matrix.url }}
+          PLAN_ONLY: ${{ inputs.plan_only }}
+        run: |
+          mode=--yes
+          if [ "$PLAN_ONLY" = "true" ]; then mode=--plan; fi
+          python scripts/cli.py all "$SITE" "$mode"
+
+      - name: Upload the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: results-${{ strategy.job-index }}
+          path: report/agent/
+          if-no-files-found: ignore

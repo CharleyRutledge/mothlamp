@@ -1,3 +1,4 @@
+import contextlib
 import html
 import json
 import re
@@ -73,9 +74,17 @@ def explore(browser: Browser, url: str, limit: int, say: Callable[[str], None]) 
         address = queue.pop(0)
         try:
             page.goto(address)
+        except Error as error:
+            site.skipped.append(
+                f"{watch.redact(address)} did not load: {error.message.splitlines()[0][:100]}"
+            )
+            continue
+        with contextlib.suppress(Error):
             page.wait_for_load_state("networkidle", timeout=agent.TIMEOUT_MS)
-        except Error:
-            pass
+        if not site.pages:
+            site.url = page.url
+            host = urlparse(page.url).netloc
+            seen.add(page.url)
         try:
             outline = page.locator("body").aria_snapshot()[:PAGE_TEXT]
             links = page.eval_on_selector_all("a[href]", "nodes => nodes.map(node => node.href)")
@@ -259,6 +268,7 @@ def run(
     if not planned:
         say("  No plan was made.")
         return 2
+    say(f"  Planning cost {usage.money(spent)}")
     if not approve(planned, estimate(history, len(planned))):
         return 0
     spent = spent or 0.0
@@ -270,14 +280,14 @@ def run(
         for number, (item, check) in enumerate(zip(planned, checks, strict=True), 1):
             say(f"\n  {number}/{len(planned)}  {item['name']}")
             folder = f"{number:02}-{agent.folder_name(item['name'])[:50]}"
-            entry = {"name": item["name"], "url": url, "scenario": item["scenario"]}
+            entry = {"name": item["name"], "url": site.url, "scenario": item["scenario"]}
             outcome = agent.run_one(browser, client, entry, out / folder, history)
             check.update(verdict=outcome.verdict, summary=outcome.summary, folder=folder)
             seen.add(outcome.seen)
             spent += outcome.cost or 0.0
             say(f"         {outcome.verdict}: {outcome.summary[:150]}")
         say("\n  Testing the APIs")
-        apis = test_apis(browser, list(seen.apis.values()), urlparse(url).netloc)
+        apis = test_apis(browser, list(seen.apis.values()), urlparse(site.url).netloc)
     finally:
         apis = apis or [{**api, "result": "not replayed"} for api in seen.apis.values()]
         target = write(out, site, checks, apis, seen, spent)
