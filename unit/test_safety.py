@@ -141,6 +141,15 @@ def test_a_password_is_never_saved_but_can_be_replayed(browser: Browser, sites, 
     assert vault.missing(agent.json.dumps(saved)) == [1, 2]
 
 
+def test_one_test_does_not_hide_words_in_the_next(browser: Browser, sites, tmp_path: Path) -> None:
+    fill = ("fill", {"label": "Password", "text": "wrong"})
+    run(browser, tmp_path, sites[0].url, fill, finish("blocked"), scenario="use password wrong")
+    item = {"name": "wrong-heading", "url": sites[0].url, "scenario": "See the wrong heading"}
+    agent.run_one(browser, Claude(finish("blocked")), item, tmp_path, tmp_path / "history.jsonl")
+
+    assert '"wrong-heading"' in (tmp_path / "history.jsonl").read_text().splitlines()[-1]
+
+
 def test_a_pass_needs_the_last_check_to_succeed(browser: Browser, sites, tmp_path: Path) -> None:
     mine, _ = sites
     assert (

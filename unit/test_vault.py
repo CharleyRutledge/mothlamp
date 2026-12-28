@@ -9,6 +9,7 @@ import vault
         "password: hunter2",
         "the password is hunter2.",
         "password 'hunter2' works",
+        "with password hunter2Secret! and look",
     ],
 )
 def test_a_password_in_the_request_is_hidden(text: str) -> None:
@@ -19,7 +20,7 @@ def test_a_password_in_the_request_is_hidden(text: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "text", ["check the password field is shown", "password is required", "password reset"]
+    "text", ["check the password field is shown", "password is required", "password is invalid!"]
 )
 def test_ordinary_words_are_not_taken_for_passwords(text: str) -> None:
     vault.learn_text(text)

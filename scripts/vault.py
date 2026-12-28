@@ -9,7 +9,7 @@ SPOKEN = re.compile(
     r"(\s*[:=]\s*|\s+is\s+|\s+)(\"[^\"]+\"|'[^']+'|\S+)",
     re.I,
 )
-STRONG = re.compile(r"[0-9!@#$%^&*_+?]")
+STRONG = re.compile(r"\d|[!@#$%^&*_+?]\w|[a-z][A-Z]")
 SECRET_NAME = re.compile(
     r"(^|[_-])(token|key|apikey|secret|passw(or)?d|pwd|auth|session|sig|signature)$", re.I
 )

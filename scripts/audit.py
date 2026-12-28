@@ -339,6 +339,7 @@ def run(
     limit: int = MAX_PAGES,
     most: int = 0,
 ) -> int:
+    vault.clear()
     vault.learn_text(note)
     vault.learn_address(url)
     say("\n  Exploring the site")
@@ -371,7 +372,7 @@ def run(
         for number, (item, check) in enumerate(zip(planned, checks, strict=True), 1):
             say(f"\n  {number}/{len(planned)}  {check['name']}")
             folder = f"{number:02}-{agent.folder_name(check['name'])[:50]}"
-            entry = {"name": item["name"], "url": site.url, "scenario": item["scenario"], "asked": note}
+            entry = {"name": check["name"], "url": site.url, "scenario": item["scenario"], "asked": note}
             try:
                 outcome = agent.run_one(browser, client, entry, out / folder, history)
             except RECOVERABLE as error:
