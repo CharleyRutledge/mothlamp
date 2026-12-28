@@ -35,7 +35,8 @@ def save(path: Path, saved: dict[str, list[str]]) -> None:
 
 
 def add(path: Path, url: str, note: str, typed: list[str]) -> None:
-    note = EMAIL.sub("[email]", " ".join(note.split()))[:LENGTH]
+    printable = "".join(letter if letter.isprintable() else " " for letter in note)
+    note = EMAIL.sub("[email]", " ".join(printable.split()))[:LENGTH]
     if not note or any(len(value) >= 4 and value.lower() in note.lower() for value in typed):
         return
     saved = everything(path)

@@ -32,7 +32,7 @@ tests/
 ### **Test File Naming Convention**
 - Use `test_<feature_or_page>.py` format
 - Examples: `test_shop.py`, `test_login.py`, `test_checkout.py`
-- Store all test files in the `tests/` directory
+- Store all test files in the `tests/` directory. Create the `tests/` directory if it does not exist. `unit/` tests Mothlamp itself, so do not add website tests there.
 
 ## **Code Quality Standards**
 

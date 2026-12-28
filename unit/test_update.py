@@ -54,6 +54,23 @@ def test_an_update_that_did_not_finish_is_tried_again(copies: tuple[Path, Path],
     assert "already up to date" in capsys.readouterr().out
 
 
+def test_only_a_release_is_offered_once_there_is_one(copies: tuple[Path, Path]) -> None:
+    published, installed = copies
+    subprocess.run(["git", "-C", str(published), "tag", "v1.9.0"], check=True)
+    commit(published, "later.txt", "not released")
+    assert not update.available(installed, 0)
+
+    commit(published, "released.txt", "released")
+    subprocess.run(["git", "-C", str(published), "tag", "v1.10.0"], check=True)
+    commit(published, "unreleased.txt", "not released")
+    assert update.available(installed, 0)
+    assert update.update(installed) == 0
+
+    assert (installed / "released.txt").exists()
+    assert not (installed / "unreleased.txt").exists()
+    assert not update.available(installed, 0)
+
+
 def test_a_folder_that_cannot_update_says_why(tmp_path: Path, capsys) -> None:
     assert not update.available(tmp_path, 0)
     assert update.update(tmp_path) == 1

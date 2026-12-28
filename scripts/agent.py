@@ -87,6 +87,7 @@ YES_NO = {"type": "boolean"}
 TYPING = ("fill", "set_dialog", "upload")
 TOOLS = [
     tool("goto", "Open a page of the site under test.", path=TEXT),
+    tool("read_part", "Read another part of a long page, counted from 1.", part=NUMBER),
     tool("click", "Click an element by its role and accessible name.", role=TEXT, name=TEXT),
     tool("fill", "Type into the field with this label or placeholder text.", label=TEXT, text=TEXT),
     tool("select", "Choose an option in the list with this label.", label=TEXT, option=TEXT),
@@ -285,10 +286,27 @@ def check_text(page: Page, text: str) -> str:
     return f"expect(page.get_by_text({text!r}).filter(visible=True).first).to_be_visible()"
 
 
-def snapshot(page: Page) -> str:
+def split_outline(outline: str) -> list[str]:
+    parts = [""]
+    for line in outline.splitlines(keepends=True):
+        if parts[-1] and len(parts[-1]) + len(line) > SNAPSHOT_LIMIT:
+            parts.append("")
+        parts[-1] += line[:SNAPSHOT_LIMIT]
+    return parts
+
+
+def snapshot(page: Page, number: int = 1) -> str:
     page.wait_for_load_state()
-    outline = page.locator("body").aria_snapshot()[:SNAPSHOT_LIMIT]
-    return f"URL: {page.url}\nKeyboard focus: {page.evaluate(FOCUS)}\n{outline}"
+    parts = split_outline(page.locator("body").aria_snapshot())
+    number = min(max(number, 1), len(parts))
+    more = ""
+    if len(parts) > 1:
+        more = (
+            f"This page is long: below is part {number} of {len(parts)}. Use read_part for the others before "
+            "you say that something is missing. The check tools look at the whole page.\n"
+        )
+    focus = page.evaluate(FOCUS)
+    return f"URL: {page.url}\nKeyboard focus: {focus}\n{more}{parts[number - 1]}"
 
 
 def main_frame(request) -> bool:
@@ -452,6 +470,8 @@ def take_step(tab: Tab, name: str, given: dict, outcome: Outcome) -> str:
 def use_tool(tab: Tab, block, outcome: Outcome) -> dict:
     result = {"type": "tool_result", "tool_use_id": block.id}
     shown = len(tab.dialogs)
+    if block.name == "read_part":
+        return {**result, "content": snapshot(tab.page, block.input["part"])}
     if problem := take_step(tab, block.name, block.input, outcome):
         return {**result, "content": problem, "is_error": True}
     content = snapshot(tab.page)
@@ -467,7 +487,8 @@ def use_tool(tab: Tab, block, outcome: Outcome) -> dict:
 
 def finish(block, outcome: Outcome) -> None:
     checks = [step.ok for step in outcome.steps if step.name.startswith("check_")]
-    outcome.summary = vault.hide(re.sub(r"</?summary>", "", block.input["summary"]).strip())
+    summary = re.sub(r"</?summary>|[\x00-\x08\x0b-\x1f\x7f]", "", block.input["summary"])
+    outcome.summary = vault.hide(summary.strip())
     outcome.verdict = VERDICTS.get(block.input["result"], UNKNOWN)
     outcome.learned = vault.hide(block.input.get("learned", ""))
     if outcome.verdict == "passed" and not any(checks[-1:]):

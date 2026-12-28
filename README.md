@@ -31,8 +31,9 @@ Windows PowerShell:
 irm https://raw.githubusercontent.com/CharleyRutledge/mothlamp/main/install.ps1 | iex
 ```
 
-To update, run `mothlamp update`, or run the same line again. Mothlamp checks GitHub once a day and tells you
-when there is a new version; set `MOTHLAMP_NO_UPDATE_CHECK` to `1` to stop that.
+To update, run `mothlamp update`, or run the same line again. You get the newest
+[release](https://github.com/CharleyRutledge/mothlamp/releases), and `mothlamp --version` shows yours. Mothlamp
+checks GitHub once a day and tells you when there is a new one; set `MOTHLAMP_NO_UPDATE_CHECK` to `1` to stop that.
 
 ## Use
 
@@ -149,8 +150,9 @@ It cannot drag and drop, test mobile apps or judge how a page looks.
 ## What you get
 
 Each check writes a `report.html` with a screenshot of every step, a `recording.gif`, and a `test_scenario.py`
-that replays the steps. Testing everything adds one summary report, `apis.json` and `test_api.py`. The summary shows the last screen of
-every check that did not pass.
+that replays the steps. Testing everything adds one summary report, `apis.json` and `test_api.py`. The summary
+shows the last screen of every check that did not pass. The results before the last ones are kept in
+`everything-previous`.
 
 Claude Haiku does the work. A simple check costs a fraction of a cent, and `mothlamp history` shows the time
 and estimated cost of your runs. Page content is sent to Claude, so test only sites you are allowed to test.
@@ -201,10 +203,21 @@ pip-compile --generate-hashes --no-header --no-annotate --strip-extras -o requir
 Each agent run is billed to your key. In a public repository anyone can see what you type into these workflows,
 and their logs and reports. The Agent workflow also saves its history on the `pr-reports` branch.
 
+## Releasing
+
+1. Change the number in `VERSION` and merge it.
+2. When Tests and Install are green on `main`, start the **Release** workflow.
+
+People get a change only when it is released. Until the first release, they get `main`.
+
 ## Contributing
 
 Bug reports and pull requests are welcome. Read [how to contribute](CONTRIBUTING.md) first. Only the owner
 approves and merges changes.
+
+## Security
+
+Report a security problem [privately](SECURITY.md), not in a public issue.
 
 ## License
 

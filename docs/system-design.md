@@ -25,6 +25,7 @@ flowchart LR
 | `everything.yml` | Tests everything on a list of sites at once; red only if Mothlamp cannot finish, not if a site fails a check |
 | `score.yml` | Runs ten checks with known answers, to see how often the verdict is right |
 | `automerge.yml` | Merges your and Dependabot's pull requests once Tests and Install pass |
+| `release.yml` | Publishes the version in `VERSION`, once `main` is green |
 | `agent.yml` | Runs the agent on demand, or the scenario list daily |
 | `scenarios.json` | The scenarios the agent runs when none is given |
 | `score.py` | Scores a model against checks with known answers |
@@ -53,6 +54,7 @@ flowchart LR
 | `test_cli.py` | Tests the command line tool |
 | `test_mascot.py` | Tests the terminal moth |
 | `test_update.py` | Tests noticing and downloading a new version |
+| `test_usage.py` | Tests cost estimates and damaged history |
 | `test_vault.py` | Tests what is hidden and that a replay can still use it |
 | `test_limits.py` | Tests which controls and requests are stopped |
 | `test_safety.py` | Tests redirects, stopped steps and saved tests against local websites |

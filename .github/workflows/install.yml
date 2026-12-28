@@ -23,6 +23,13 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
+      - name: Make a stand-in release
+        shell: bash
+        run: |
+          git config user.name test
+          git config user.email test@example.invalid
+          git tag v98.0.0
+          git commit --quiet --allow-empty -m "Not released"
       - name: Install on macOS and Linux
         if: runner.os != 'Windows'
         run: |
@@ -34,6 +41,23 @@ jobs:
         run: |
           Get-Content install.ps1 -Raw | Invoke-Expression
           "$env:LOCALAPPDATA\mothlamp\bin" >> $env:GITHUB_PATH
+      - name: Release again
+        shell: bash
+        run: git tag v98.1.0
+      - name: Update on macOS and Linux
+        if: runner.os != 'Windows'
+        run: |
+          test "$(git -C "$HOME/.mothlamp" describe --tags)" = v98.0.0
+          bash < install.sh
+          test "$(git -C "$HOME/.mothlamp" describe --tags)" = v98.1.0
+      - name: Update on Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $app = "$env:LOCALAPPDATA\mothlamp\app"
+          if ((git -C $app describe --tags) -ne "v98.0.0") { throw "The release was not installed" }
+          Get-Content install.ps1 -Raw | Invoke-Expression
+          if ((git -C $app describe --tags) -ne "v98.1.0") { throw "The new release was not installed" }
       - name: Use the installed command
         run: |
           mothlamp --help

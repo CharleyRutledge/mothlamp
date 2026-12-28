@@ -17,6 +17,8 @@ def test_a_bad_address_is_refused(monkeypatch: pytest.MonkeyPatch, tmp_path) -> 
     monkeypatch.setattr(cli, "VENV_PYTHON", tmp_path / "python")
     with pytest.raises(SystemExit):
         cli.main(["run", "shop.test", "Look"])
+    with pytest.raises(SystemExit):
+        cli.main(["learned", "shop.test"])
 
 
 def test_slash_commands_change_the_session(capsys: pytest.CaptureFixture) -> None:

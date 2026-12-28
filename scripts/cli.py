@@ -456,6 +456,8 @@ def open_history() -> int:
 
 def parser() -> argparse.ArgumentParser:
     top = argparse.ArgumentParser(prog="mothlamp", description="Test a website in plain English.")
+    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+    top.add_argument("--version", action="version", version=f"mothlamp {version}")
     commands = top.add_subparsers(dest="command")
     commands.add_parser("setup", help="install everything into .venv")
     one = commands.add_parser("run", help="test one scenario")
@@ -509,6 +511,8 @@ def main(arguments: list[str] | None = None) -> int:
         if args.command == "again":
             return again(args.show)
         if args.command in ("learned", "forget"):
+            if not is_address(args.url):
+                top.error("the address must start with http:// or https://")
             return learned(args.url) if args.command == "learned" else forget(args.url)
         if args.command == "history":
             return open_history()

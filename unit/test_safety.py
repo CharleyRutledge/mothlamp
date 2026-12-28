@@ -173,3 +173,30 @@ def test_exploring_leaves_out_other_websites(browser: Browser, sites) -> None:
 
     assert [page["title"] for page in site.pages] == ["Home", ""]
     assert any("another website" in line for line in site.skipped)
+
+
+def test_a_long_page_can_be_read_in_parts(browser: Browser, sites, tmp_path: Path) -> None:
+    mine, _ = sites
+    mine.pages["/"] = "".join(f"<p>line {n} of filler text</p>" for n in range(900)) + "<h2>The very end</h2>"
+    calls = [("read_part", {"part": 99}), check("The very end"), finish("passed")]
+    claude = Claude(*calls)
+    item = {"name": "", "url": mine.url, "scenario": "Look"}
+    outcome = agent.run_one(browser, claude, item, tmp_path, tmp_path / "history.jsonl")
+
+    sent = claude.requests[-1]["messages"]
+    assert "part 1 of" in sent[0]["content"]
+    assert "The very end" not in sent[0]["content"]
+    assert "The very end" in sent[2]["content"][0]["content"]
+    assert outcome.verdict == "passed"
+
+
+def test_results_of_an_earlier_site_are_set_aside(tmp_path: Path) -> None:
+    out = tmp_path / "everything"
+    for text in ("first", "second"):
+        audit.set_aside(out)
+        out.mkdir()
+        (out / "report.html").write_text(text)
+    audit.set_aside(out)
+
+    assert not out.exists()
+    assert (tmp_path / "everything-previous" / "report.html").read_text() == "second"

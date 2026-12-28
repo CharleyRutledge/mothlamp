@@ -49,7 +49,7 @@ model: 'Claude Haiku 5.5'
 ## **Python & Pytest Requirements**
 
 ### **File Organization**
-- **Location**: Save all tests in `tests/` directory
+- **Location**: Save all tests in `tests/` directory. Create the `tests/` directory if it does not exist. `unit/` tests Mothlamp itself, so do not add website tests there.
 - **Naming**: Use `test_<feature>.py` convention (e.g., `test_shop.py`)
 - **Structure**: One test file per major application feature or page
 

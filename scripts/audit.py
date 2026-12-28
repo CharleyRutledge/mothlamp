@@ -2,6 +2,7 @@ import contextlib
 import html
 import json
 import re
+import shutil
 import textwrap
 from collections import Counter
 from collections.abc import Callable
@@ -107,7 +108,9 @@ def explore(browser: Browser, url: str, limit: int, say: Callable[[str], None]) 
             site.skipped.append(f"{watch.redact(address)} leads to another website: {watch.redact(page.url)}")
             continue
         try:
-            outline = page.locator("body").aria_snapshot()[:PAGE_TEXT]
+            outline = page.locator("body").aria_snapshot()
+            if len(outline) > PAGE_TEXT:
+                outline = f"{outline[:PAGE_TEXT]}\n(The page goes on. Only its start is shown.)"
             links = page.eval_on_selector_all("a[href]", "nodes => nodes.map(node => node.href)")
             title = page.title()
         except Error as error:
@@ -291,6 +294,15 @@ def shorten(text: str) -> str:
     return textwrap.shorten(text, 150, placeholder=" ...")
 
 
+def set_aside(out: Path) -> None:
+    if not out.exists():
+        return
+    previous = out.with_name(f"{out.name}-previous")
+    if previous.exists():
+        shutil.rmtree(previous)
+    out.rename(previous)
+
+
 def save_run(out: Path, checks: list[dict]) -> None:
     saved = [{"name": check["name"], "folder": check["folder"]} for check in checks if check["folder"]]
     (out / "run.json").write_text(json.dumps(saved, indent=1), encoding="utf-8")
@@ -361,6 +373,11 @@ def run(
         [{**item, "name": vault.hide(item["name"])} for item in planned], estimate(history, len(planned))
     ):
         return 0
+    try:
+        set_aside(out)
+    except OSError as error:
+        say(f"  The last results are in use, so nothing was run. Close them and try again. {error}")
+        return 2
     spent = spent or 0.0
     seen = watch.Watch()
     seen.add(site.seen)

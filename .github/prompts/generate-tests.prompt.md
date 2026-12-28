@@ -60,7 +60,7 @@ Your mission is to systematically explore a website and generate comprehensive, 
 
 You should create:
 
-1. **Python test files** in `tests/` directory
+1. **Python test files** in `tests/` directory. Create the `tests/` directory if it does not exist. `unit/` tests Mothlamp itself, so do not add website tests there.
 2. **requirements.txt** with Python dependencies
 3. **Updated README.md** with Python instructions
 
