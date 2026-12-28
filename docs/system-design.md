@@ -39,6 +39,8 @@ flowchart LR
 | `watch.py` | Records console errors, failed requests and API calls |
 | `uninstall.py` | Removes an installed copy, and refuses to delete a cloned one |
 | `update.py` | Checks for a newer version and downloads it |
+| `vault.py` | Keeps passwords and tokens out of everything that is saved or printed |
+| `limits.py` | Decides what is the site under test, and stops paying, ordering and unasked deleting |
 | `lessons.py` | Remembers how to get around each site |
 | `installer.py` | The progress bar shown while setup installs packages and the browser |
 | `agent.py` | Lets Claude drive the browser, then writes a report and a replayable test |
@@ -51,6 +53,9 @@ flowchart LR
 | `test_cli.py` | Tests the command line tool |
 | `test_mascot.py` | Tests the terminal moth |
 | `test_update.py` | Tests noticing and downloading a new version |
+| `test_vault.py` | Tests what is hidden and that a replay can still use it |
+| `test_limits.py` | Tests which controls and requests are stopped |
+| `test_safety.py` | Tests redirects, stopped steps and saved tests against local websites |
 | `test_lessons.py` | Tests what is remembered and what is left out |
 | `test_uninstall.py` | Tests what uninstall deletes and refuses to delete |
 | `test_installer.py` | Tests the setup progress and failure messages |

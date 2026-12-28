@@ -12,7 +12,9 @@ from urllib.parse import urldefrag, urlparse
 import agent
 import anthropic
 import lessons
+import limits
 import usage
+import vault
 import watch
 from playwright.sync_api import Browser, Error
 
@@ -76,12 +78,12 @@ class Site:
 
 def crawlable(link: str, host: str) -> bool:
     parts = urlparse(link)
-    return parts.scheme in ("http", "https") and parts.netloc == host and not FILES.search(parts.path)
+    return parts.scheme in ("http", "https") and limits.host_of(link) == host and not FILES.search(parts.path)
 
 
 def explore(browser: Browser, url: str, limit: int, say: Callable[[str], None]) -> Site:
     site = Site(url)
-    host = urlparse(url).netloc
+    host = limits.host_of(url)
     page = browser.new_page()
     page.set_default_timeout(agent.TIMEOUT_MS)
     site.seen.attach(page)
@@ -99,8 +101,11 @@ def explore(browser: Browser, url: str, limit: int, say: Callable[[str], None]) 
             page.wait_for_load_state("networkidle", timeout=agent.TIMEOUT_MS)
         if not site.pages:
             site.url = page.url
-            host = urlparse(page.url).netloc
+            host = limits.host_of(page.url)
             seen.add(page.url)
+        elif limits.host_of(page.url) != host:
+            site.skipped.append(f"{watch.redact(address)} leads to another website: {watch.redact(page.url)}")
+            continue
         try:
             outline = page.locator("body").aria_snapshot()[:PAGE_TEXT]
             links = page.eval_on_selector_all("a[href]", "nodes => nodes.map(node => node.href)")
@@ -152,8 +157,7 @@ def estimate(history: Path, count: int) -> float:
 
 
 def replayable(api: dict, host: str) -> bool:
-    parts = urlparse(api["url"])
-    return api["method"] == "GET" and parts.netloc == host and not RISKY.search(api["url"])
+    return api["method"] == "GET" and limits.host_of(api["url"]) == host and not RISKY.search(api["url"])
 
 
 def judge(api: dict, status: int, kind: str, body: str) -> str:
@@ -303,7 +307,7 @@ def replay(browser: Browser, out: Path, show_outcome: Callable[[str], None]) -> 
             outcome = agent.replay(browser, run, folder)
             verdict, summary = outcome.verdict, outcome.summary
         except (OSError, ValueError, KeyError, TypeError, Error) as error:
-            verdict, summary = agent.UNKNOWN, str(error).splitlines()[0]
+            verdict, summary = agent.UNKNOWN, vault.hide(str(error).splitlines()[0])
         checks.append({**item, "verdict": verdict, "summary": summary})
         show_outcome(f"         {verdict}: {shorten(summary)}")
     write_replay(out / "replay" / "report.html", checks)
@@ -335,6 +339,8 @@ def run(
     limit: int = MAX_PAGES,
     most: int = 0,
 ) -> int:
+    vault.learn_text(note)
+    vault.learn_address(url)
     say("\n  Exploring the site")
     site = explore(browser, url, limit, say)
     if not site.pages:
@@ -350,22 +356,26 @@ def run(
     if most and len(planned) > most:
         site.skipped.append(f"{len(planned) - most} planned checks were not run (limit {most})")
         planned = planned[:most]
-    if not approve(planned, estimate(history, len(planned))):
+    if not approve(
+        [{**item, "name": vault.hide(item["name"])} for item in planned], estimate(history, len(planned))
+    ):
         return 0
     spent = spent or 0.0
     seen = watch.Watch()
     seen.add(site.seen)
-    checks = [{"name": c["name"], "verdict": "not run", "summary": "", "folder": ""} for c in planned]
+    checks = [
+        {"name": vault.hide(c["name"]), "verdict": "not run", "summary": "", "folder": ""} for c in planned
+    ]
     apis: list[dict] = []
     try:
         for number, (item, check) in enumerate(zip(planned, checks, strict=True), 1):
-            say(f"\n  {number}/{len(planned)}  {item['name']}")
-            folder = f"{number:02}-{agent.folder_name(item['name'])[:50]}"
-            entry = {"name": item["name"], "url": site.url, "scenario": item["scenario"]}
+            say(f"\n  {number}/{len(planned)}  {check['name']}")
+            folder = f"{number:02}-{agent.folder_name(check['name'])[:50]}"
+            entry = {"name": item["name"], "url": site.url, "scenario": item["scenario"], "asked": note}
             try:
                 outcome = agent.run_one(browser, client, entry, out / folder, history)
             except RECOVERABLE as error:
-                check.update(verdict=agent.UNKNOWN, summary=str(error).splitlines()[0][:200])
+                check.update(verdict=agent.UNKNOWN, summary=vault.hide(str(error).splitlines()[0][:200]))
                 say(f"         {agent.UNKNOWN}: {check['summary']}")
                 continue
             check.update(verdict=outcome.verdict, summary=outcome.summary, folder=folder)
@@ -374,7 +384,7 @@ def run(
             spent += outcome.cost or 0.0
             say(f"         {outcome.verdict}: {shorten(outcome.summary)}")
         say("\n  Testing the APIs")
-        apis = test_apis(browser, list(seen.apis.values()), urlparse(site.url).netloc)
+        apis = test_apis(browser, list(seen.apis.values()), limits.host_of(site.url))
     finally:
         apis = apis or [{**api, "result": "not replayed"} for api in seen.apis.values()]
         target = write(out, site, checks, apis, seen, spent)

@@ -39,6 +39,21 @@ def test_a_new_version_is_noticed_and_installed(copies: tuple[Path, Path], capsy
     assert not update.available(installed, 0)
 
 
+def test_an_update_that_did_not_finish_is_tried_again(copies: tuple[Path, Path], capsys) -> None:
+    published, installed = copies
+    working = (published / "scripts" / "cli.py").read_text()
+    commit(published, "scripts/cli.py", "raise SystemExit(1)\n")
+
+    assert update.update(installed) == 1
+    assert update.update(installed) == 1
+    assert "already up to date" not in capsys.readouterr().out
+
+    commit(published, "scripts/cli.py", working)
+    assert update.update(installed) == 0
+    assert update.update(installed) == 0
+    assert "already up to date" in capsys.readouterr().out
+
+
 def test_a_folder_that_cannot_update_says_why(tmp_path: Path, capsys) -> None:
     assert not update.available(tmp_path, 0)
     assert update.update(tmp_path) == 1

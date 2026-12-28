@@ -97,8 +97,8 @@ mothlamp all https://your-site.com --note "log in as jane with password secret12
 | `--pages 80` | Explore more pages |
 | `--yes` | Run without asking |
 
-It does not sign in while exploring, so pages behind a login are planned only from your note. It does not place
-orders, pay or delete, and it does not send POST or DELETE calls again. The report lists what was not covered.
+It does not sign in while exploring, so pages behind a login are planned only from your note. It does not send
+POST or DELETE calls again. The report lists what was not covered.
 
 ## Verdicts
 
@@ -109,6 +109,17 @@ orders, pay or delete, and it does not send POST or DELETE calls again. The repo
 | could not check | It could not carry out or observe the check, so this says nothing about the site |
 
 Read a failure before filing it: a check can expect something the site was never meant to do.
+
+## Safety
+
+- **Orders and payments:** it stops buttons and requests that look like ordering or paying.
+- **Deleting:** it stops these too, unless you ask for it, as in "delete the note and check that it is gone".
+- **Other websites:** it does not act on them. If your site redirects to one, it comes back.
+- **Passwords:** write them as `password secret123`. Reports, saved tests and history show `[password]` instead.
+  Replaying asks for it, or reads `MOTHLAMP_PASSWORD`, then `MOTHLAMP_PASSWORD_2` for a second one.
+
+It recognises orders and deletions by their names and addresses, so an unusually named one can get through. Use a
+test site or a test account when a mistake would matter. Screenshots show whatever the page shows.
 
 ## It learns your site
 
@@ -130,7 +141,7 @@ after the site changes a lot.
 ## What it can do
 
 Click, type, choose from lists, press keys, hover, resize the window, follow new tabs, upload a small text
-file, answer pop-up boxes and see which element has keyboard focus. Links to other websites are not loaded; it
+file, answer pop-up boxes, check that something is not shown and see which element has keyboard focus. Links to other websites are not loaded; it
 checks that they lead to the right address.
 
 It cannot drag and drop, test mobile apps or judge how a page looks.
@@ -187,7 +198,8 @@ pip-compile --generate-hashes --no-header --no-annotate --strip-extras -o requir
 | Check how often the verdicts are right | Start the **Score** workflow |
 | Run `scenarios.json` daily | Add the variable `RUN_SCENARIOS` with the value `true` |
 
-Each agent run is billed to your key.
+Each agent run is billed to your key. In a public repository anyone can see what you type into these workflows,
+and their logs and reports. The Agent workflow also saves its history on the `pr-reports` branch.
 
 ## Contributing
 

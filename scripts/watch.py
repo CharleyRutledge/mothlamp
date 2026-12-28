@@ -2,16 +2,20 @@ import re
 from dataclasses import dataclass, field
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
+import vault
 from playwright.sync_api import Error, Page
 
 SECRET = re.compile(r"token|key|secret|passw|auth|session|sig|code", re.I)
 HIDDEN = "REDACTED"
+STOPPED = "ERR_BLOCKED_BY_CLIENT"
 
 
 def redact(url: str) -> str:
     parts = urlparse(url)
+    if "@" in parts.netloc:
+        parts = parts._replace(netloc=parts.netloc.rpartition("@")[2])
     query = [(name, HIDDEN if SECRET.search(name) else value) for name, value in parse_qsl(parts.query, True)]
-    return urlunparse(parts._replace(query=urlencode(query)))
+    return vault.hide(urlunparse(parts._replace(query=urlencode(query))))
 
 
 @dataclass
@@ -22,15 +26,15 @@ class Watch:
 
     def attach(self, page: Page) -> None:
         def on_console(message) -> None:
-            if message.type == "error":
-                self.console[(redact(page.url), message.text[:300])] = None
+            if message.type == "error" and STOPPED not in message.text:
+                self.console[(redact(page.url), vault.hide(message.text[:300]))] = None
 
         def on_crash(error) -> None:
-            self.console[(redact(page.url), f"Uncaught: {error}"[:300])] = None
+            self.console[(redact(page.url), vault.hide(f"Uncaught: {error}"[:300]))] = None
 
         def on_failed(request) -> None:
             reason = request.failure or "failed"
-            if "ERR_ABORTED" not in reason:
+            if "ERR_ABORTED" not in reason and STOPPED not in reason:
                 self.failed[(redact(request.url), reason)] = None
 
         def on_response(response) -> None:

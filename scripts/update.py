@@ -5,6 +5,7 @@ import time
 from pathlib import Path
 
 DAY = 24 * 60 * 60
+UNFINISHED = "mothlamp-setup-unfinished"
 NOTICE = "  A new version of Mothlamp is ready. Leave, then run: {command} update"
 
 
@@ -33,19 +34,30 @@ def available(root: Path, max_age: int = DAY) -> bool:
 
 
 def update(root: Path) -> int:
+    unfinished = root / ".git" / UNFINISHED
     try:
         before = git(root, "rev-parse", "HEAD")
+        started = unfinished.exists()
+        if before.returncode == 0:
+            unfinished.touch()
         pulled = git(root, "pull", "--ff-only", "--quiet") if before.returncode == 0 else before
         after = git(root, "rev-parse", "HEAD")
     except (OSError, subprocess.SubprocessError) as error:
         print(f"Could not update: {error}", file=sys.stderr)
         return 1
+    if (pulled.returncode != 0 or before.stdout == after.stdout) and not started:
+        unfinished.unlink(missing_ok=True)
     if pulled.returncode != 0:
         reason = (pulled.stderr.strip().splitlines() or ["git failed"])[-1]
         print(f"Could not update: {reason}\nRunning the install line again also updates.", file=sys.stderr)
         return 1
-    if before.stdout == after.stdout:
+    if before.stdout == after.stdout and not started:
         print("Mothlamp is already up to date.")
         return 0
-    print("Downloaded the new version.")
-    return subprocess.call([sys.executable, str(root / "scripts" / "cli.py"), "setup"])
+    print("Finishing the last update." if before.stdout == after.stdout else "Downloaded the new version.")
+    code = subprocess.call([sys.executable, str(root / "scripts" / "cli.py"), "setup"])
+    if code == 0:
+        unfinished.unlink(missing_ok=True)
+    else:
+        print("The update is not finished. Run it again to retry.", file=sys.stderr)
+    return code
