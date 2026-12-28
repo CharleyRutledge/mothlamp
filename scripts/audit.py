@@ -211,6 +211,13 @@ def link(folder: str) -> str:
     return f'<a href="{folder}/report.html">steps</a>' if folder else ""
 
 
+def screen(check: dict) -> str:
+    if check["verdict"] == "passed" or not check["folder"]:
+        return ""
+    source = f"{check['folder']}/screen.jpg"
+    return f"<br><a href='{source}'><img loading=lazy width=420 src='{source}' alt='Last screen'></a>"
+
+
 def tally(checks: list[dict]) -> str:
     passed = sum(check["verdict"] == "passed" for check in checks)
     failed = sum(check["verdict"] == "failed" for check in checks)
@@ -231,7 +238,7 @@ def report(site: Site, checks: list[dict], apis: list[dict], seen: watch.Watch, 
     )
     rows = "".join(
         f"<tr><td>{html.escape(c['name'])}</td><td>{html.escape(c['verdict'])}</td>"
-        f"<td>{html.escape(c['summary'])}</td>"
+        f"<td>{html.escape(c['summary'])}{screen(c)}</td>"
         f"<td>{link(c['folder'])}</td></tr>"
         for c in checks
     )

@@ -117,7 +117,8 @@ It cannot drag and drop, test mobile apps or judge how a page looks.
 ## What you get
 
 Each check writes a `report.html` with a screenshot of every step, a `recording.gif`, and a `test_scenario.py`
-that replays the steps. Testing everything adds one summary report, `apis.json` and `test_api.py`.
+that replays the steps. Testing everything adds one summary report, `apis.json` and `test_api.py`. The summary shows the last screen of
+every check that did not pass.
 
 Claude Haiku does the work. A simple check costs a fraction of a cent, and `mothlamp history` shows the time
 and estimated cost of your runs. Page content is sent to Claude, so test only sites you are allowed to test.
