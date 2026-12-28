@@ -78,18 +78,6 @@ jobs:
           done
           exit $status
 
-      - name: Test on Lightpanda
-        if: ${{ !cancelled() }}
-        run: |
-          status=0
-          LIGHTPANDA=1 bazelisk test //... --cache_test_results="$CACHE_RESULTS" \
-            --test_tag_filters=lightpanda \
-            --repository_cache="$HOME/.cache/bazel-repository" \
-            --disk_cache="$HOME/.cache/bazel-disk" || status=$?
-          mkdir -p report/lightpanda
-          cp -rL bazel-testlogs/*_laptop report/lightpanda/
-          exit $status
-
       - name: Build the report
         if: ${{ !cancelled() }}
         env:

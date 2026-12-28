@@ -1,6 +1,5 @@
 test --test_env=HOME
 test --test_env=PLAYWRIGHT_BROWSERS_PATH
 test --test_env=HTTPS_PROXY
-test --test_env=LIGHTPANDA
 test --test_output=errors
 test --nozip_undeclared_test_outputs

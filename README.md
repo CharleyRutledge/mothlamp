@@ -95,12 +95,6 @@ It found two faults in the shop, marked `xfail` so they are reported without fai
 On every pull request, GitHub Actions posts a report with screenshots at every size, visual differences,
 accessibility problems, slow pages, flaky tests and the changed files.
 
-### Lightpanda
-
-The suite runs a second time in [Lightpanda](https://github.com/lightpanda-io/browser), a lightweight headless
-browser, at laptop size on Linux. It is a quick check in a different engine. Lightpanda draws no styles or
-images, so it takes no screenshots, and the agent and the `mothlamp` command do not use it.
-
 ## Development
 
 ```bash
@@ -111,11 +105,7 @@ cd mothlamp
 ```
 
 `setup` installs Chromium. For the other two engines, run `.venv/bin/playwright install firefox webkit`, then
-use `./mothlamp tests --browser webkit`. To run on Lightpanda:
-
-```bash
-LIGHTPANDA=1 ./mothlamp tests --screenshot off --tracing off
-```
+use `./mothlamp tests --browser webkit`.
 
 With [Bazelisk](https://github.com/bazelbuild/bazelisk), `bazelisk test //...` runs everything and reuses
 passing results until files change. A daily run on GitHub ignores the cache.

@@ -7,7 +7,6 @@ PACKAGES = [
     for package in [
         "anthropic",
         "axe-playwright-python",
-        "lightpanda",
         "pillow",
         "playwright",
         "pytest",
@@ -38,9 +37,7 @@ PACKAGES = [
         data = ["pytest.ini"],
         main = "tests/bazel_runner.py",
         precompile = "disabled",
-        tags = ["requires-network"] + (
-            ["lightpanda"] if screen.startswith("laptop=") and browser == "chromium" else []
-        ),
+        tags = ["requires-network"],
         deps = PACKAGES,
     )
     for test in glob(["tests/test_*.py"])

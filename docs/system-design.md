@@ -3,7 +3,7 @@
 ## Summary
 
 Browser tests run against the public Bellatrix demo shop, in Chromium, Firefox, and WebKit at eight
-screen sizes, and in Lightpanda. Bazel runs them, and each pull request gets one HTML report of what changed and what was
+screen sizes. Bazel runs them, and each pull request gets one HTML report of what changed and what was
 tested. A separate agent tests any site from a plain-English scenario.
 
 ## Components
@@ -18,9 +18,7 @@ flowchart LR
     Bazel --> WebKit
     Firefox --> Site
     WebKit --> Site
-    Bazel --> Lightpanda
     Chromium --> Site[Demo shop]
-    Lightpanda --> Site
     Bazel --> Results[results.json per target]
     Results --> Report[pr_report.py]
     State[Cached history and screenshots] <--> Report
@@ -49,7 +47,7 @@ flowchart LR
 | `BUILD.bazel` | One test target for each test file, screen size, and browser |
 | `screens.bzl` | The screen sizes |
 | `bazel_runner.py` | Starts pytest inside Bazel and chooses where results are written |
-| `conftest.py` | Sets the screen size, switches to Lightpanda, and records results, screenshots, and accessibility |
+| `conftest.py` | Sets the screen size, and records results, screenshots, and accessibility |
 | `tests/conftest.py` | Shared cart setup |
 | `test_shop.py` | Product list, sorting, and search |
 | `test_cart.py` | Totals, removing an item, and checkout summary |
@@ -76,7 +74,7 @@ sequenceDiagram
     participant Shop as Demo shop
     Dev->>CI: Open or update a pull request
     CI->>CI: Lint
-    CI->>B: Run tests in three browsers, then Lightpanda
+    CI->>B: Run tests in three browsers
     B->>Shop: Drive the pages
     B-->>CI: Results and screenshots
     CI-->>Dev: Check result, comment, and HTML report
@@ -120,5 +118,4 @@ sequenceDiagram
 
 - The tests depend on a site this project does not control, so an outage fails the check.
 - A cached pass says nothing about the shop today. A daily run at 06:23 UTC ignores the cache.
-- Lightpanda does not render styles or images, so it cannot catch visual problems.
 - Dependabot does not update `.bazelversion`; it follows the latest Bazel 9 release by itself.

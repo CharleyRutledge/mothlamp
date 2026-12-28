@@ -14,6 +14,4 @@ options = [
     f"--output={outputs / 'failures'}",
     f"--report-json={outputs / 'results.json'}",
 ]
-if os.environ.get("LIGHTPANDA"):
-    options += ["--screenshot=off", "--video=off", "--tracing=off"]
 sys.exit(pytest.main([*options, *sys.argv[1:]]))

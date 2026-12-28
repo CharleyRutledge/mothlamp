@@ -14,7 +14,7 @@ import history
 import visual
 
 REQUIRED = ["What changed", "Why", "What was tested"]
-BROWSERS = ("Chromium", "Firefox", "WebKit", "Lightpanda")
+BROWSERS = ("Chromium", "Firefox", "WebKit")
 OVERVIEW_TEST = "lists-every-product"
 SHOWN_CHANGES = 4
 
@@ -119,14 +119,13 @@ def image(path: Path) -> str:
 def findings_html(
     runs: dict, problems: list, unstable: list, slower: list, moved: list, new: list, folder: Path
 ) -> list:
-    engines = [name for name in BROWSERS if name != "Lightpanda"]
     chromium = runs["Chromium"]
     out = ["<h2>Screen sizes</h2>"]
     rows = []
     for screen in screens(chromium):
-        cells = [totals([r for r in runs[e] if r.get("screen", "unknown") == screen]) for e in engines]
+        cells = [totals([r for r in runs[e] if r.get("screen", "unknown") == screen]) for e in BROWSERS]
         rows.append([screen, *cells])
-    out.append(table(["Screen", *engines], rows))
+    out.append(table(["Screen", *BROWSERS], rows))
     out.append(
         "<h2>Slow pages</h2><p>Pages that took over twice as long to load as usual, and at least "
         "two seconds more.</p>"

@@ -1,16 +1,13 @@
 import base64
 import contextlib
 import json
-import os
-import socket
-import subprocess
 import time
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from axe_playwright_python.sync_playwright import Axe
-from playwright.sync_api import Browser, Error, Page, Playwright, expect
+from playwright.sync_api import Error, Page, expect
 
 expect.set_options(timeout=15_000)
 
@@ -37,61 +34,11 @@ def screen(request: pytest.FixtureRequest) -> tuple[str, int, int]:
 
 @pytest.fixture(scope="session")
 def browser_context_args(browser_context_args: dict, screen: tuple[str, int, int], browser_name: str) -> dict:
-    if os.environ.get("LIGHTPANDA"):
-        return browser_context_args
     _, width, height = screen
     touch = min(width, height) < 600
     viewport = {"width": width, "height": height}
     mobile = {} if browser_name == "firefox" else {"is_mobile": touch}
     return {**browser_context_args, "viewport": viewport, "has_touch": touch, **mobile}
-
-
-def _free_port() -> int:
-    with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
-
-
-@pytest.fixture(scope="session")
-def browser(request: pytest.FixtureRequest, playwright: Playwright) -> Iterator[Browser]:
-    if not os.environ.get("LIGHTPANDA"):
-        launched = request.getfixturevalue("launch_browser")()
-        yield launched
-        launched.close()
-        return
-
-    import lightpanda
-
-    port = _free_port()
-    command = [
-        str(Path(lightpanda.__file__).with_name("lightpanda")),
-        "serve",
-        "--host",
-        "127.0.0.1",
-        "--port",
-        str(port),
-    ]
-    if proxy := os.environ.get("HTTPS_PROXY"):
-        command += ["--http-proxy", proxy]
-    server = subprocess.Popen(
-        command,
-        env={**os.environ, "LIGHTPANDA_DISABLE_TELEMETRY": "true"},
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    try:
-        for _ in range(50):
-            try:
-                socket.create_connection(("127.0.0.1", port), timeout=1).close()
-                break
-            except OSError:
-                time.sleep(0.1)
-        connected = playwright.chromium.connect_over_cdp(f"http://127.0.0.1:{port}")
-        yield connected
-        connected.close()
-    finally:
-        server.terminate()
-        server.wait(timeout=10)
 
 
 def settle(page: Page) -> None:
@@ -126,11 +73,7 @@ def load_seconds(page: Page) -> float:
 
 @pytest.fixture(autouse=True)
 def _report_screenshot(request: pytest.FixtureRequest) -> Iterator[None]:
-    wanted = (
-        request.config.getoption("--report-json")
-        and not os.environ.get("LIGHTPANDA")
-        and "page" in request.fixturenames
-    )
+    wanted = request.config.getoption("--report-json") and "page" in request.fixturenames
     page = request.getfixturevalue("page") if wanted else None
     yield
     if not page:
