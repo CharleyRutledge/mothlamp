@@ -18,6 +18,8 @@ MAX_PAGES = 40
 PAGE_TEXT = 2500
 TYPICAL_COST = 0.002
 VARIANTS = 3
+PLAN_TOKENS = 48000
+PLAN_SECONDS = 900
 RECOVERABLE = (
     Error,
     anthropic.BadRequestError,
@@ -121,12 +123,13 @@ def explore(browser: Browser, url: str, limit: int, say: Callable[[str], None]) 
     return site
 
 
-def plan(client, site: Site, note: str) -> tuple[list[dict], float | None]:
+def plan(client, site: Site, note: str) -> tuple[list[dict], float | None, str]:
     pages = "\n\n".join(f"URL: {p['url']}\nTitle: {p['title']}\n{p['outline']}" for p in site.pages)
     extra = f"\n\nThe tester says: {note}" if note else ""
     response = client.beta.messages.create(
         model=agent.PLANNER,
-        max_tokens=16000,
+        max_tokens=PLAN_TOKENS,
+        timeout=PLAN_SECONDS,
         system=PLAN_SYSTEM,
         tools=[PLAN_TOOL],
         messages=[{"role": "user", "content": f"Home address: {site.url}{extra}\n\n{pages}"}],
@@ -135,8 +138,8 @@ def plan(client, site: Site, note: str) -> tuple[list[dict], float | None]:
     spent = usage.cost(getattr(response, "model", agent.PLANNER), usage.tokens_in(response))
     for block in response.content:
         if block.type == "tool_use" and response.stop_reason == "tool_use":
-            return block.input["checks"], spent
-    return [], spent
+            return block.input["checks"], spent, response.stop_reason
+    return [], spent, response.stop_reason
 
 
 def estimate(history: Path, count: int) -> float:
@@ -284,9 +287,9 @@ def run(
         say("  The site could not be opened.")
         return 2
     say(f"\n  Planning checks for {len(site.pages)} pages")
-    planned, spent = plan(client, site, note)
+    planned, spent, stopped = plan(client, site, note)
     if not planned:
-        say("  No plan was made.")
+        say(f"  No plan was made: the model stopped with {stopped}.")
         return 2
     say(f"  Planning cost {usage.money(spent)}")
     if most and len(planned) > most:
