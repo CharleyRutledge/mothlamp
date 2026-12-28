@@ -221,3 +221,28 @@ def test_what_could_not_be_done_is_not_reported_as_a_fault(page: Page) -> None:
     claude = ScriptedClaude(("finish", {"result": "blocked", "summary": "I have no sign-in."}))
 
     assert agent.run_agent(claude, page, SITE, "Sign in").verdict == "could not check"
+
+
+def test_a_saved_run_is_replayed_without_claude(page: Page, tmp_path: Path) -> None:
+    serve(page)
+    claude = ScriptedClaude(
+        ("click", {"role": "button", "name": "Send"}),
+        ("check_text", {"text": "Thank you"}),
+        ("finish", {"result": "passed", "summary": "Thanked."}),
+    )
+    item = {"name": "", "url": SITE, "scenario": "Send"}
+    saved = agent.saved_run(item, agent.run_agent(claude, page, SITE, "Send"))
+
+    def run_again(body: str) -> agent.Outcome:
+        fresh = page.context.browser.new_context()
+        fresh.route("**/*", lambda route: route.fulfill(content_type="text/html", body=body))
+        try:
+            return agent.replay(fresh, saved, tmp_path)
+        finally:
+            fresh.close()
+
+    assert run_again(PAGE).verdict == "passed"
+    broken = run_again(PAGE.replace("Thank you", "Sorry"))
+    assert broken.verdict == "failed"
+    assert "no longer works" in broken.summary
+    assert (tmp_path / "report.html").exists()
