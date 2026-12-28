@@ -1,6 +1,7 @@
 import argparse
 import getpass
 import itertools
+import json
 import os
 import re
 import subprocess
@@ -17,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 VENV = ROOT / ".venv"
 VENV_PYTHON = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 OUT = ROOT / "report" / "agent"
+YES, NO, LEAVE = ("y", "yes"), ("n", "no"), ("/quit", "/exit", "quit", "exit")
 COMMAND = os.environ.get("MOTHLAMP_COMMAND", "./mothlamp")
 EVERYTHING = re.compile(r"^(/all|(test )?everything)\b[ ,:.-]*(.*)$", re.I)
 COLORS = {"amber": "38;5;214", "green": "38;5;78", "red": "38;5;203", "dim": "2", "bold": "1"}
@@ -56,6 +58,7 @@ def step_line(number: int, action: str, ok: bool) -> str:
 
 HELP = """  Type what to test, such as: log in and check that the dashboard is shown
 
+  r                run the last test again from its saved steps, without Claude
   everything       explore the site, plan every check, run them and test its APIs
   /site <address>  test another website
   /show            show or hide the browser
@@ -72,7 +75,21 @@ class Session:
 
 
 def is_address(text: str) -> bool:
-    return urlparse(text).scheme in ("http", "https") and " " not in text
+    try:
+        parts = urlparse(text)
+    except ValueError:
+        return False
+    return parts.scheme in ("http", "https") and bool(parts.netloc) and " " not in text
+
+
+def ask_yes_no(question: str) -> bool | None:
+    while True:
+        answer = input(question).strip().lower()
+        if answer in YES or answer in NO:
+            return answer in YES
+        if answer in LEAVE:
+            return None
+        print(paint("  Type y or n.", "red"))
 
 
 def command(session: Session, text: str) -> None:
@@ -110,7 +127,7 @@ def approve(checks: list[dict], cost: float, yes: bool | None = False) -> bool:
     print(f"\n  {len(checks)} checks, about ${cost:.2f}.")
     if yes is None:
         return False
-    return yes or input("  Run them all? [y/N] ").strip().lower() in ("y", "yes")
+    return yes or bool(ask_yes_no("  Run them all? [y/n] "))
 
 
 def everything(
@@ -122,6 +139,8 @@ def everything(
     from playwright.sync_api import Error, sync_playwright
 
     claude = client()
+    if claude is None:
+        return 2
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(**agent.launch_options(), headless=not show)
         try:
@@ -180,21 +199,87 @@ def setup() -> int:
 def client():
     import anthropic
 
-    if not os.environ.get("ANTHROPIC_API_KEY") and sys.stdin.isatty():
-        key = getpass.getpass("? API key (hidden, not saved; Enter to use an ant sign-in) ").strip()
-        if key:
-            os.environ["ANTHROPIC_API_KEY"] = key
-    return anthropic.Anthropic()
+    if not sys.stdin.isatty():
+        return anthropic.Anthropic()
+    while True:
+        try:
+            claude = anthropic.Anthropic()
+            claude.models.list(limit=1)
+            return claude
+        except (anthropic.AuthenticationError, anthropic.PermissionDeniedError):
+            print(paint("  Claude refused that API key.", "red"))
+        except anthropic.APIConnectionError:
+            print(paint("  Could not reach Claude. Check your connection and try again.", "red"))
+            return None
+        except anthropic.APIError:
+            return claude
+        except (anthropic.AnthropicError, TypeError):
+            pass
+        os.environ.pop("ANTHROPIC_API_KEY", None)
+        key = ask_key()
+        if key is None:
+            return None
+        os.environ["ANTHROPIC_API_KEY"] = key
+
+
+def ask_key() -> str | None:
+    while True:
+        key = getpass.getpass("? API key (hidden, not saved; right-click pastes; /quit to stop) ")
+        key = key.strip().strip("'\"")
+        if key in LEAVE:
+            return None
+        if key and key.isascii() and key.isprintable() and " " not in key:
+            return key
+        print(paint("  That is not a key. Paste the whole key, then press Enter.", "red"))
+
+
+def show_outcome(outcome, out: Path) -> None:
+    import usage
+
+    color = {"passed": "green", "failed": "red"}.get(outcome.verdict, "amber")
+    print(f"\n  {paint(outcome.verdict.upper(), color)}  {outcome.summary}")
+    cost = usage.money(outcome.cost)
+    print(paint(f"  {outcome.seconds:.0f}s, about {cost}, {out / 'report.html'}", "dim"))
+
+
+def again(show: bool) -> int:
+    import agent
+    from playwright.sync_api import Error, sync_playwright
+
+    try:
+        saved = json.loads((OUT / "replay.json").read_text(encoding="utf-8"))
+        print(f"\n{paint(saved['scenario'], 'bold')}\n{paint(saved['url'], 'dim')}\n")
+        numbers = itertools.count(1)
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(**agent.launch_options(), headless=not show)
+            try:
+                outcome = agent.replay(
+                    browser, saved, OUT, lambda step: print(step_line(next(numbers), step.action, step.ok))
+                )
+            finally:
+                browser.close()
+    except FileNotFoundError:
+        print(paint("  There is no earlier run yet.", "dim"))
+        return 2
+    except (ValueError, KeyError, TypeError):
+        print(paint("  The saved run is damaged. Type the test again.", "red"))
+        return 2
+    except Error as error:
+        print(paint(f"\nThe browser could not do that: {error.message}", "red"), file=sys.stderr)
+        return 2
+    show_outcome(outcome, OUT)
+    return 0 if outcome.verdict == "passed" else 1
 
 
 def run(items: list[dict], show: bool) -> int:
     import agent
     import anthropic
-    import usage
     from playwright.sync_api import Error, sync_playwright
 
     verdicts = []
     claude = client()
+    if claude is None:
+        return 2
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(**agent.launch_options(), headless=not show)
         try:
@@ -209,10 +294,7 @@ def run(items: list[dict], show: bool) -> int:
                         say(step_line(next(numbers), step.action, step.ok))
 
                     outcome = agent.run_one(browser, claude, item, out, OUT / "history.jsonl", show_step)
-                color = {"passed": "green", "failed": "red"}.get(outcome.verdict, "amber")
-                print(f"\n  {paint(outcome.verdict.upper(), color)}  {outcome.summary}")
-                cost = usage.money(outcome.cost)
-                print(paint(f"  {outcome.seconds:.0f}s, about {cost}, {out / 'report.html'}", "dim"))
+                show_outcome(outcome, out)
                 verdicts.append(outcome.verdict)
         except (anthropic.AnthropicError, TypeError) as error:
             print(paint(f"\nCould not call Claude. Check your API key. {error}", "red"), file=sys.stderr)
@@ -225,34 +307,69 @@ def run(items: list[dict], show: bool) -> int:
     return 0 if all(verdict == "passed" for verdict in verdicts) else 1
 
 
-def interactive() -> int:
-    banner()
-    session, code = Session(), 0
+def attempt(action) -> int:
+    try:
+        return action()
+    except KeyboardInterrupt:
+        print(paint("\n  Stopped. Type another test, or /quit.", "dim"))
+        return 130
+    except EOFError:
+        raise
+    except Exception as error:
+        print(paint(f"\n  That did not work: {type(error).__name__}: {str(error)[:300]}", "red"))
+        return 2
+
+
+def ask_site(session: Session) -> bool:
     print(f"\nWhich website? {paint('Type its address, such as https://your-site.com', 'dim')}")
-    while True:
+    while not session.over:
         answer = prompt()
         if is_address(answer):
             session.site = answer
-            break
-        if answer.startswith("/"):
-            command(session, answer)
-            if session.over:
-                return code
+            return True
+        if answer.startswith("/") or answer in LEAVE:
+            command(session, answer if answer.startswith("/") else "/quit")
         elif answer:
             print(paint("  An address starts with http:// or https://", "red"))
+    return False
+
+
+def test(session: Session, answer: str) -> int | None:
+    if answer in ("r", "again", "/again"):
+        return attempt(lambda: again(session.show))
+    if answer.startswith("/") or answer in LEAVE:
+        command(session, answer if answer.startswith("/") else "/quit")
+    elif is_address(answer):
+        command(session, f"/site {answer}")
+    elif answer.lower() in ("help", "?"):
+        print(HELP)
+    elif match := EVERYTHING.match(answer):
+        return attempt(lambda: everything(session.site, session.show, match.group(3)))
+    elif len(answer.split()) == 1:
+        print(paint("  Describe what to test in a few words, or type /help.", "red"))
+    elif answer:
+        item = {"name": "", "url": session.site, "scenario": answer}
+        return attempt(lambda: run([item], session.show))
+    return None
+
+
+def interactive() -> int:
+    banner()
+    session, code = Session(), 0
+    if not ask_site(session):
+        return code
+    show = ask_yes_no("\nDo you want to watch the browser? [y/n] ")
+    if show is None:
+        return code
+    session.show = show
     print(f"\nWhat should I test on {session.site}?")
     while not session.over:
-        answer = prompt()
-        if answer.startswith("/") or answer in ("quit", "exit"):
-            command(session, answer if answer.startswith("/") else "/quit")
-        elif is_address(answer):
-            command(session, f"/site {answer}")
-        elif match := EVERYTHING.match(answer):
-            code = everything(session.site, session.show, match.group(3))
-        elif answer:
-            code = run([{"name": "", "url": session.site, "scenario": answer}], session.show)
-            if code != 2:
-                print(paint("\n  /report opens the full report. Type another test, or /quit.", "dim"))
+        result = test(session, prompt())
+        if result is None:
+            continue
+        code = result
+        if code in (0, 1):
+            print(paint("\n  Type another test, r to run that one again for free, /report or /quit.", "dim"))
     return code
 
 
@@ -289,6 +406,8 @@ def parser() -> argparse.ArgumentParser:
         command.add_argument("--model", help="the Claude model that runs the checks")
     for command in (one, saved):
         command.add_argument("--show", action="store_true", help="watch the browser")
+    replay = commands.add_parser("again", help="run the last test again from its saved steps")
+    replay.add_argument("--show", action="store_true", help="watch the browser")
     commands.add_parser("history", help="time and cost of the runs on this computer")
     remove = commands.add_parser("uninstall", help="remove Mothlamp and everything it downloaded")
     remove.add_argument("--yes", action="store_true", help="do not ask first")
@@ -313,6 +432,8 @@ def main(arguments: list[str] | None = None) -> int:
     if VENV_PYTHON.exists() and Path(sys.prefix).resolve() != VENV.resolve():
         return subprocess.call([str(VENV_PYTHON), __file__, *arguments])
     try:
+        if args.command == "again":
+            return again(args.show)
         if args.command == "history":
             return open_history()
         if args.command == "scenarios":

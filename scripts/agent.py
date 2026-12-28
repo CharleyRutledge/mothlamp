@@ -115,6 +115,8 @@ class Step:
     action: str
     ok: bool
     screenshot: bytes
+    name: str = ""
+    given: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -319,32 +321,38 @@ def act(tab: Tab, start: str, name: str, given: dict) -> list[str]:
     return ["with page.expect_popup() as tab:", f"    {code}", "page = tab.value"]
 
 
+def take_step(tab: Tab, start: str, name: str, given: dict, outcome: Outcome) -> str:
+    problem = ""
+    try:
+        outcome.code.extend(act(tab, start, name, given))
+        tab.page.wait_for_load_state()
+    except (Error, AssertionError, ValueError, KeyError) as error:
+        problem = str(error)[:2000] or type(error).__name__
+    saw(outcome, tab.page)
+    if name.startswith("check_"):
+        outcome.checks.append({"text": given.get("text", ""), "found": not problem})
+    values = ", ".join(str(value) for value in given.values())
+    image = tab.page.screenshot(type="jpeg", quality=50)
+    outcome.steps.append(Step(f"{name}: {values}", not problem, image, name, dict(given)))
+    if outcome.listener:
+        outcome.listener(outcome.steps[-1])
+    return problem
+
+
 def use_tool(tab: Tab, start: str, block, outcome: Outcome) -> dict:
     result = {"type": "tool_result", "tool_use_id": block.id}
     shown = len(tab.dialogs)
-    try:
-        outcome.code.extend(act(tab, start, block.name, block.input))
-        content = snapshot(tab.page)
-        if tab.dialogs[shown:]:
-            content = f"Pop-up boxes shown: {'; '.join(tab.dialogs[shown:])}\n{content}"
-        if tab.left and block.name != "check_url":
-            content = (
-                f"This leads to {tab.left[-1]}, outside the site under test, so it was not loaded. "
-                f"You are still on the page below. Use check_url to verify the address.\n{content}"
-            )
-        result["content"] = content
-    except (Error, AssertionError, ValueError, KeyError) as error:
-        result["content"] = str(error)[:2000]
-        result["is_error"] = True
-    saw(outcome, tab.page)
-    if block.name.startswith("check_"):
-        outcome.checks.append({"text": block.input.get("text", ""), "found": "is_error" not in result})
-    values = ", ".join(str(value) for value in block.input.values())
-    image = tab.page.screenshot(type="jpeg", quality=50)
-    outcome.steps.append(Step(f"{block.name}: {values}", "is_error" not in result, image))
-    if outcome.listener:
-        outcome.listener(outcome.steps[-1])
-    return result
+    if problem := take_step(tab, start, block.name, block.input, outcome):
+        return {**result, "content": problem, "is_error": True}
+    content = snapshot(tab.page)
+    if tab.dialogs[shown:]:
+        content = f"Pop-up boxes shown: {'; '.join(tab.dialogs[shown:])}\n{content}"
+    if tab.left and block.name != "check_url":
+        content = (
+            f"This leads to {tab.left[-1]}, outside the site under test, so it was not loaded. "
+            f"You are still on the page below. Use check_url to verify the address.\n{content}"
+        )
+    return {**result, "content": content}
 
 
 def finish(block, outcome: Outcome) -> None:
@@ -355,13 +363,18 @@ def finish(block, outcome: Outcome) -> None:
         outcome.verdict = UNKNOWN
 
 
-def run_agent(client, page: Page, url: str, scenario: str, outcome: Outcome | None = None) -> Outcome:
+def open_tab(page: Page, url: str) -> Tab:
     page.set_default_timeout(TIMEOUT_MS)
     tab = Tab(page)
     page.on("dialog", tab.answer)
     page.context.on("page", lambda opened: opened.on("dialog", tab.answer))
     stay_on_site(page, urlparse(url).netloc, tab.left)
     page.goto(url)
+    return tab
+
+
+def run_agent(client, page: Page, url: str, scenario: str, outcome: Outcome | None = None) -> Outcome:
+    tab = open_tab(page, url)
     outcome = outcome or Outcome()
     outcome.code.append(f"page.goto({url!r})")
     saw(outcome, page)
@@ -514,6 +527,57 @@ def run_one(
     (out / "report.html").write_text(page_text, encoding="utf-8")
     (out / "test_scenario.py").write_text(test_file(outcome.code), encoding="utf-8")
     save_recording(outcome, out / "recording.gif")
+    (out / "replay.json").write_text(json.dumps(saved_run(item, outcome), indent=1), encoding="utf-8")
+    return outcome
+
+
+def saved_run(item: dict, outcome: Outcome) -> dict:
+    steps = [{"name": step.name, "given": step.given, "ok": step.ok} for step in outcome.steps]
+    return {"url": item["url"], "scenario": item["scenario"], "verdict": outcome.verdict, "steps": steps}
+
+
+def replay_steps(tab: Tab, saved: dict, outcome: Outcome) -> None:
+    before, url = saved["verdict"], saved["url"]
+    still_failing, now_working = "", False
+    for step in saved["steps"]:
+        expected_to_fail = not step["ok"] and before == "failed" and step["name"].startswith("check_")
+        if not step["ok"] and not expected_to_fail:
+            continue
+        problem = take_step(tab, url, step["name"], step["given"], outcome)
+        if expected_to_fail:
+            still_failing = still_failing or problem
+            now_working = now_working or not problem
+        elif problem:
+            outcome.verdict = "failed" if step["name"].startswith("check_") else UNKNOWN
+            outcome.summary = f"Step {len(outcome.steps)} no longer works: {problem.splitlines()[0]}"
+            return
+    if before == "passed":
+        outcome.verdict, outcome.summary = "passed", "Every saved step still works."
+    elif still_failing and not now_working:
+        outcome.verdict = "failed"
+        outcome.summary = f"The same check still fails: {still_failing.splitlines()[0]}"
+    else:
+        outcome.summary = "Replaying cannot settle this one. Type the test again to have Claude judge it."
+
+
+def replay(
+    browser: Browser, saved: dict, out: Path, listener: Callable[[Step], None] | None = None
+) -> Outcome:
+    page = browser.new_page()
+    outcome = Outcome(model="none", listener=listener)
+    outcome.seen.attach(page)
+    started = time.monotonic()
+    try:
+        tab = open_tab(page, saved["url"])
+        outcome.code.append(f"page.goto({saved['url']!r})")
+        saw(outcome, page)
+        replay_steps(tab, saved, outcome)
+    finally:
+        outcome.seconds = time.monotonic() - started
+        page.close()
+    out.mkdir(parents=True, exist_ok=True)
+    page_text = report_page(saved["url"], saved["scenario"], outcome)
+    (out / "report.html").write_text(page_text, encoding="utf-8")
     return outcome
 
 

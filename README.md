@@ -39,7 +39,8 @@ Run the same line again to update.
 mothlamp
 ```
 
-Give it a website, then type what to test, or `everything`:
+Give it a website, say whether you want to watch the browser, then type what to test, or `everything`. It asks for
+your API key when it first needs it, and asks again if the key is refused.
 
 ```text
 > log in as jane with password secret123 and check that the dashboard is shown
@@ -51,6 +52,7 @@ Give it a website, then type what to test, or `everything`:
 | At the `>` prompt | What it does |
 |---|---|
 | `everything` | Test the whole site |
+| `r` | Run the last test again from its saved steps, free and without Claude |
 | `/site <address>` | Test another website |
 | `/show` | Show or hide the browser |
 | `/report` | Open the last report |
@@ -61,6 +63,7 @@ Give it a website, then type what to test, or `everything`:
 |---|---|
 | `mothlamp run <address> "<scenario>" --show` | Test one scenario |
 | `mothlamp all <address>` | Test everything on a site |
+| `mothlamp again` | Run the last test again from its saved steps |
 | `mothlamp history` | Time and cost of your runs |
 | `mothlamp uninstall` | Remove the program, the command, your reports and the browsers it downloaded |
 
@@ -163,6 +166,17 @@ pip-compile --generate-hashes --no-header --no-annotate --strip-extras -o requir
 | Run `scenarios.json` daily | Add the variable `RUN_SCENARIOS` with the value `true` |
 
 Each agent run is billed to your key.
+
+## Contributing
+
+Bug reports and pull requests are welcome. Read [how to contribute](CONTRIBUTING.md) first. Only the owner
+approves and merges changes.
+
+## License
+
+[Apache License 2.0](LICENSE). You may use, change and share Mothlamp, including commercially. If you share it
+or something built from it, include the license and keep the credit in [NOTICE](NOTICE). If it helps your work,
+a mention of Mothlamp is appreciated.
 
 ## More
 
