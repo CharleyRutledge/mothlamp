@@ -7,11 +7,12 @@ from contextlib import contextmanager
 WIDTH = 40
 HEIGHT = 11
 CENTER = WIDTH // 2
-FRAME_SECONDS = 0.09
+FRAME_SECONDS = 0.35
+FLAP_FRAMES = 4
 ORBIT_FRAMES = 36
 OPEN_WINGS = [" __ v __ ", "(__(o)__)"]
 CLOSED_WINGS = ["  \\ v /  ", "  (/o\\)  "]
-FLAMES = [("  ^  ", " (@) "), ("  '  ", " {@) "), ("  `  ", " (@} "), ("  ^  ", " {@} ")]
+FLAME = ("  ^  ", " (@) ")
 LAMP = [
     "  ___  ",
     " [___] ",
@@ -25,7 +26,6 @@ LAMP = [
 LAMP_TOP = 2
 COLORS = {
     "moth": "38;5;230",
-    "trail": "38;5;240",
     "flame": "38;5;214",
     "spark": "38;5;229",
     "glass": "38;5;252",
@@ -49,31 +49,28 @@ def draw(canvas: list, row: int, column: int, text: str, color: str, solid: bool
 
 def draw_moth(canvas: list, tick: int) -> None:
     row, column, _ = moth_position(tick)
-    wings = OPEN_WINGS if (tick // 2) % 2 == 0 else CLOSED_WINGS
+    wings = OPEN_WINGS if (tick // FLAP_FRAMES) % 2 == 0 else CLOSED_WINGS
     for offset, line in enumerate(wings):
         draw(canvas, row - 1 + offset, column - len(line) // 2, line, "moth")
 
 
-def draw_lamp(canvas: list, tick: int) -> None:
+def draw_lamp(canvas: list) -> None:
     left = CENTER - 3
     for index, line in enumerate(LAMP):
         start = len(line) - len(line.lstrip())
         color = "glass" if 2 <= index <= 5 else "brass"
         draw(canvas, LAMP_TOP + index, left + start, line.strip(), color, solid=True)
-    tip, body = FLAMES[(tick // 2) % len(FLAMES)]
+    tip, body = FLAME
     draw(canvas, LAMP_TOP + 3, left + 1, tip, "spark")
     draw(canvas, LAMP_TOP + 4, left + 1, body, "flame")
 
 
 def frame(tick: int, color: bool = True) -> list[str]:
     canvas = [[(" ", "")] * WIDTH for _ in range(HEIGHT)]
-    for age in (4, 2):
-        row, column, _ = moth_position(tick - age)
-        draw(canvas, row, column, ".", "trail")
     behind = moth_position(tick)[2]
     if behind:
         draw_moth(canvas, tick)
-    draw_lamp(canvas, tick)
+    draw_lamp(canvas)
     if not behind:
         draw_moth(canvas, tick)
     return [
@@ -88,7 +85,8 @@ def enable_ansi() -> None:
 
 
 def animated() -> bool:
-    return sys.stdout.isatty() and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
+    still = os.environ.get("MOTHLAMP_STILL") or os.environ.get("NO_COLOR") or os.environ.get("TERM") == "dumb"
+    return sys.stdout.isatty() and not still
 
 
 def enter_pressed(wait: float) -> bool:
@@ -113,27 +111,27 @@ class Moth:
         self.drawn = 0
         self.lock = threading.Lock()
 
-    def show(self) -> None:
+    def picture(self) -> str:
         lines = [*frame(self.tick), self.caption.center(WIDTH)]
-        print("".join(f"\033[2K{line}\n" for line in lines), end="", flush=True)
         self.drawn = len(lines)
         self.tick += 1
+        return "".join(f"{line}\033[K\n" for line in lines)
+
+    def home(self) -> str:
+        return f"\033[{self.drawn}F" if self.drawn else ""
 
     def clear(self) -> None:
         if self.drawn:
-            print(f"\033[{self.drawn}F\033[J", end="", flush=True)
+            print(f"{self.home()}\033[J", end="", flush=True)
             self.drawn = 0
 
     def step(self) -> None:
         with self.lock:
-            self.clear()
-            self.show()
+            print(self.home() + self.picture(), end="", flush=True)
 
     def say(self, line: str) -> None:
         with self.lock:
-            self.clear()
-            print(line)
-            self.show()
+            print(f"{self.home()}{line}\033[K\n{self.picture()}", end="", flush=True)
 
 
 def greet(caption: str = "press Enter to begin", seconds: float = 30) -> None:

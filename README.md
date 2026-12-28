@@ -46,7 +46,9 @@ Running the install line again updates it. From a clone of this repository, use 
 Mothlamp greets you with a moth circling an oil lamp, asks what to test, shows the browser working, and
 prints each step.
 
-![A moth flying around an oil lamp in the terminal](docs/images/moth.gif)
+![A moth flying around an oil lamp in the terminal](docs/images/moth.png)
+
+The moth moves slowly. To keep it still, set `MOTHLAMP_STILL` to `1` before you start.
 
 | Command | What it does |
 |---|---|
