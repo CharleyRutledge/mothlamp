@@ -31,7 +31,8 @@ Windows PowerShell:
 irm https://raw.githubusercontent.com/CharleyRutledge/mothlamp/main/install.ps1 | iex
 ```
 
-Run the same line again to update.
+To update, run `mothlamp update`, or run the same line again. Mothlamp checks GitHub once a day and tells you
+when there is a new version; set `MOTHLAMP_NO_UPDATE_CHECK` to `1` to stop that.
 
 ## Use
 
@@ -64,6 +65,7 @@ your API key when it first needs it, and asks again if the key is refused.
 | `mothlamp run <address> "<scenario>" --show` | Test one scenario |
 | `mothlamp all <address>` | Test everything on a site |
 | `mothlamp again` | Run the last test or checks again from their saved steps |
+| `mothlamp update` | Get the newest version |
 | `mothlamp history` | Time and cost of your runs |
 | `mothlamp uninstall` | Remove the program, the command, your reports and the browsers it downloaded |
 

@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 
 import installer
 import mascot
+import update
 
 ROOT = Path(__file__).resolve().parents[1]
 VENV = ROOT / ".venv"
@@ -376,6 +377,8 @@ def test(session: Session, answer: str) -> int | None:
 
 def interactive() -> int:
     banner()
+    if sys.stdin.isatty() and update.available(ROOT):
+        print(paint(update.NOTICE.format(command=COMMAND), "amber"))
     session, code = Session(), 0
     if not ask_site(session):
         return code
@@ -429,6 +432,7 @@ def parser() -> argparse.ArgumentParser:
         command.add_argument("--show", action="store_true", help="watch the browser")
     replay = commands.add_parser("again", help="run the last test or checks again from saved steps")
     replay.add_argument("--show", action="store_true", help="watch the browser")
+    commands.add_parser("update", help="get the newest version")
     commands.add_parser("history", help="time and cost of the runs on this computer")
     remove = commands.add_parser("uninstall", help="remove Mothlamp and everything it downloaded")
     remove.add_argument("--yes", action="store_true", help="do not ask first")
@@ -444,6 +448,8 @@ def main(arguments: list[str] | None = None) -> int:
         os.environ["MOTHLAMP_MODEL"] = args.model
     if args.command == "setup":
         return setup()
+    if args.command == "update":
+        return update.update(ROOT)
     if args.command == "uninstall":
         import uninstall
 
