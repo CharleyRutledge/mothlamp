@@ -111,6 +111,9 @@ yamllint --strict .
 python scripts/lint.py
 ```
 
+A pull request from the owner or Dependabot merges by itself once Tests and Install pass; keep it a draft to hold
+it back.
+
 On every pull request, GitHub Actions posts a report of what changed, why, what was tested, the unit test results
 and the changed files. The description needs **What changed**, **Why** and **What was tested**.
 

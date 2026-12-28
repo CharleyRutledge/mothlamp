@@ -1,0 +1,49 @@
+name: Auto merge
+
+on:
+  workflow_run:
+    workflows: [Tests, Install]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: automerge-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    if: >-
+      github.event.workflow_run.event == 'pull_request'
+      && github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Merge when Tests and Install are both green
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          OWNER: ${{ github.repository_owner }}
+          MAIN: ${{ github.event.repository.default_branch }}
+        run: |
+          number=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls" --jq '
+            [.[] | select(.state == "open" and .draft == false and .head.sha == env.SHA
+              and .base.ref == env.MAIN
+              and (.user.login == env.OWNER or .user.login == "dependabot[bot]"))][0].number // empty')
+          if [ -z "$number" ]; then
+            echo "No pull request here to merge."
+            exit 0
+          fi
+          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&event=pull_request" --jq '
+            [.workflow_runs[] | select(.name == "Tests" or .name == "Install")]
+            | group_by(.name) | map(max_by(.run_number))
+            | length == 2 and all(.[]; .conclusion == "success")')
+          if [ "$green" != "true" ]; then
+            echo "Not every check is green yet."
+            exit 0
+          fi
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/pulls/$number/merge" -f sha="$SHA" -f merge_method=squash
