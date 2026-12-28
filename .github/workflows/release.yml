@@ -6,6 +6,7 @@ on:
 permissions:
   actions: read
   contents: write
+  pull-requests: read
 
 concurrency:
   group: release
@@ -32,12 +33,19 @@ jobs:
             echo "Version $version is already released. Change VERSION first."
             exit 1
           fi
-          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA&event=push" --jq '
-            [.workflow_runs[] | select(.name == "Tests" or .name == "Install")]
-            | group_by(.name) | map(max_by(.run_number))
-            | length == 2 and all(.[]; .conclusion == "success")')
+          repo="repos/$GITHUB_REPOSITORY"
+          tree=$(gh api "$repo/git/commits/$GITHUB_SHA" --jq .tree.sha)
+          green=false
+          for sha in "$GITHUB_SHA" $(gh api "$repo/commits/$GITHUB_SHA/pulls" --jq '.[].head.sha'); do
+            if [ "$(gh api "$repo/git/commits/$sha" --jq .tree.sha)" != "$tree" ]; then continue; fi
+            passed=$(gh api "$repo/actions/runs?head_sha=$sha&per_page=100" --jq '
+              [.workflow_runs[] | select(.name == "Tests" or .name == "Install")]
+              | group_by(.name) | map(max_by(.run_number))
+              | length == 2 and all(.[]; .conclusion == "success")')
+            if [ "$passed" = "true" ]; then green=true; fi
+          done
           if [ "$green" != "true" ]; then
-            echo "Tests and Install are not both green on this commit."
+            echo "Tests and Install are not both green for this code. Start them on main, then try again."
             exit 1
           fi
           gh release create "v$version" --target "$GITHUB_SHA" --title "Mothlamp $version" --generate-notes
