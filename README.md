@@ -20,28 +20,41 @@ Python, pytest, Playwright, and Bazel.
 
 ## Try it
 
-Needs Python 3.11 or newer and an Anthropic API key. On macOS or Linux:
+You need git, Python 3.11 or newer and an Anthropic API key.
+
+macOS, Linux or WSL:
 
 ```bash
-git clone https://github.com/CharleyRutledge/Automated-Manual-Testing-Agent.git
-cd Automated-Manual-Testing-Agent
-./mothlamp setup
-./mothlamp
+curl -fsSL https://raw.githubusercontent.com/CharleyRutledge/Automated-Manual-Testing-Agent/main/install.sh | bash
 ```
 
-The last command greets you with a moth circling an oil lamp, asks what to test, shows the browser working, and
+Windows PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/CharleyRutledge/Automated-Manual-Testing-Agent/main/install.ps1 | iex
+```
+
+Then run it from any folder:
+
+```bash
+mothlamp
+```
+
+Running the install line again updates it. From a clone of this repository, use `./mothlamp setup` and then
+`./mothlamp`.
+
+Mothlamp greets you with a moth circling an oil lamp, asks what to test, shows the browser working, and
 prints each step.
 
-![A moth flying around an oil lamp in the terminal](docs/images/moth.gif) On Windows, use
-`python scripts/cli.py` in place of `./mothlamp`.
+![A moth flying around an oil lamp in the terminal](docs/images/moth.gif)
 
 | Command | What it does |
 |---|---|
-| `./mothlamp` | Asks for a website and a scenario |
-| `./mothlamp run URL "scenario" --show` | Tests one scenario and shows the browser |
-| `./mothlamp scenarios` | Runs every scenario in `scenarios.json` |
-| `./mothlamp history` | Time and cost of the runs on this computer |
-| `./mothlamp tests -n 4` | Runs the browser tests |
+| `mothlamp` | Asks for a website and a scenario |
+| `mothlamp run URL "scenario" --show` | Tests one scenario and shows the browser |
+| `mothlamp scenarios` | Runs every scenario in `scenarios.json` |
+| `mothlamp history` | Time and cost of the runs on this computer |
+| `mothlamp tests -n 4` | Runs the browser tests |
 
 ## The agent
 

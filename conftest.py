@@ -8,7 +8,6 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
-import lightpanda
 import pytest
 from axe_playwright_python.sync_playwright import Axe
 from playwright.sync_api import Browser, Error, Page, Playwright, expect
@@ -60,6 +59,8 @@ def browser(request: pytest.FixtureRequest, playwright: Playwright) -> Iterator[
         yield launched
         launched.close()
         return
+
+    import lightpanda
 
     port = _free_port()
     command = [

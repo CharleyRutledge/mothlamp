@@ -1,6 +1,7 @@
 anthropic
 axe-playwright-python
-lightpanda
+colorama
+lightpanda; sys_platform != "win32"
 pillow
 playwright
 pytest

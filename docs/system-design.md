@@ -41,6 +41,8 @@ flowchart LR
 | `alert.sh` | Opens or updates an issue when a daily run fails |
 | `cli.py` | The `mothlamp` command: setup, live agent runs, history, and tests |
 | `mascot.py` | The moth that circles the lamp in the terminal |
+| `install.sh`, `install.ps1` | One-line install on macOS, Linux and Windows |
+| `install.yml` | Runs both installers on the three systems for every change |
 | `agent.py` | Lets Claude drive the browser, then writes a report and a replayable test |
 | `BUILD.bazel` | One test target for each test file, screen size, and browser |
 | `screens.bzl` | The screen sizes |

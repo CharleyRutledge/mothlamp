@@ -15,6 +15,7 @@ VENV = ROOT / ".venv"
 VENV_PYTHON = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 OUT = ROOT / "report" / "agent"
 DEFAULT_SITE = "https://demos.bellatrix.solutions/"
+COMMAND = os.environ.get("MOTHLAMP_COMMAND", "./mothlamp")
 COLORS = {"amber": "38;5;214", "green": "38;5;78", "red": "38;5;203", "dim": "2", "bold": "1"}
 
 
@@ -53,7 +54,7 @@ def setup() -> int:
         if subprocess.call(command, cwd=ROOT):
             print(paint(f"{label} failed.", "red"), file=sys.stderr)
             return 1
-    print(paint("Ready. Start with: ./mothlamp", "green"))
+    print(paint(f"Ready. Start with: {COMMAND}", "green"))
     return 0
 
 
@@ -176,7 +177,7 @@ def main(arguments: list[str] | None = None) -> int:
             return run([{"name": "", "url": args.url, "scenario": args.scenario}], args.show)
         return interactive()
     except ModuleNotFoundError as error:
-        print(f"{error.name} is not installed. Run: ./mothlamp setup", file=sys.stderr)
+        print(f"{error.name} is not installed. Run: {COMMAND} setup", file=sys.stderr)
         return 2
     except (KeyboardInterrupt, EOFError):
         print()

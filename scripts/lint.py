@@ -8,7 +8,7 @@ from pathlib import Path
 
 EMOJI = re.compile("[\U0001f000-\U0001faff\u2600-\u27bf\u2b00-\u2bff\ufe0f]")
 HASH_COMMENT = re.compile(r"""^(?:[^#'"]|'[^']*'|"(?:\\.|[^"\\])*")*?(?<![^\s])#""")
-HASH_SUFFIXES = {".sh", ".yml", ".yaml", ".toml", ".ini", ".bazel", ".bzl", ".in", ".txt"}
+HASH_SUFFIXES = {".sh", ".ps1", ".yml", ".yaml", ".toml", ".ini", ".bazel", ".bzl", ".in", ".txt"}
 HASH_NAMES = {".gitignore", ".bazelrc", ".bazelversion", ".yamllint", "BUILD", "WORKSPACE"}
 CODE_FENCES = {"python", "bash", "sh", "yaml", "starlark"}
 DESIGN_DOC = Path("docs/system-design.md")
@@ -59,7 +59,7 @@ def problems(files: list[Path]) -> list[str]:
         text = path.read_text(encoding="utf-8")
         found += [f"{path}:{n}: comment or docstring" for n in comment_lines(path, text)]
         found += [f"{path}:{n}: emoji" for n, line in enumerate(text.splitlines(), 1) if EMOJI.search(line)]
-        is_component = path.suffix in (".py", ".sh") or path.parts[:2] == (".github", "workflows")
+        is_component = path.suffix in (".py", ".sh", ".ps1") or path.parts[:2] == (".github", "workflows")
         if is_component and path.name not in design:
             found.append(f"{path}: not described in {DESIGN_DOC}")
     return found

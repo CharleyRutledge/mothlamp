@@ -82,6 +82,11 @@ def frame(tick: int, color: bool = True) -> list[str]:
     ]
 
 
+def enable_ansi() -> None:
+    if os.name == "nt":
+        os.system("")
+
+
 def animated() -> bool:
     return sys.stdout.isatty() and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
 
@@ -132,6 +137,7 @@ class Moth:
 
 
 def greet(caption: str = "press Enter to begin", seconds: float = 30) -> None:
+    enable_ansi()
     if not animated() or not sys.stdin.isatty():
         print("\n".join(frame(4, color=False)))
         return

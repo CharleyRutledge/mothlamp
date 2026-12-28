@@ -1,0 +1,41 @@
+name: Install
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      MOTHLAMP_REPO: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install on macOS and Linux
+        if: runner.os != 'Windows'
+        run: |
+          bash < install.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Install on Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Get-Content install.ps1 -Raw | Invoke-Expression
+          "$env:LOCALAPPDATA\mothlamp\bin" >> $env:GITHUB_PATH
+      - name: Use the installed command
+        run: |
+          mothlamp --help
+          mothlamp history
+          mothlamp tests tests/test_shop.py -k lists_every_product --browser chromium
