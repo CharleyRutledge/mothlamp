@@ -112,3 +112,16 @@ def test_again_without_an_earlier_run_says_so(
     printed = capsys.readouterr().out
     assert "no earlier run" in printed
     assert "damaged" in printed
+
+
+def test_r_repeats_whichever_ran_last(monkeypatch: pytest.MonkeyPatch, tmp_path) -> None:
+    monkeypatch.setattr(cli, "OUT", tmp_path)
+    one, whole = tmp_path / "replay.json", tmp_path / "everything" / "run.json"
+    whole.parent.mkdir()
+    one.write_text("{}")
+    whole.write_text("[]")
+    cli.os.utime(one, (100, 100))
+
+    assert cli.last_run() == whole
+    cli.os.utime(whole, (50, 50))
+    assert cli.last_run() == one

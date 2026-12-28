@@ -357,7 +357,7 @@ def use_tool(tab: Tab, start: str, block, outcome: Outcome) -> dict:
 
 def finish(block, outcome: Outcome) -> None:
     checked = any(step.ok and step.action.startswith("check_") for step in outcome.steps)
-    outcome.summary = block.input["summary"]
+    outcome.summary = re.sub(r"</?summary>", "", block.input["summary"]).strip()
     outcome.verdict = VERDICTS.get(block.input["result"], UNKNOWN)
     if outcome.verdict == "passed" and not checked:
         outcome.verdict = UNKNOWN
@@ -415,6 +415,15 @@ def test_file(code: list[str]) -> str:
     return f"{imports}\n\n\ndef test_scenario(page: Page) -> None:\n{body}"
 
 
+def picture(shot: bytes) -> str:
+    return f"<img loading=lazy src='data:image/jpeg;base64,{base64.b64encode(shot).decode()}'>"
+
+
+def save_screen(outcome: Outcome, out: Path) -> None:
+    if shot := outcome.steps[-1].screenshot if outcome.steps else outcome.start:
+        (out / "screen.jpg").write_bytes(shot)
+
+
 def report_page(url: str, scenario: str, outcome: Outcome) -> str:
     parts = [
         "<!doctype html><meta charset=utf-8><title>Mothlamp test report</title>",
@@ -437,11 +446,12 @@ def report_page(url: str, scenario: str, outcome: Outcome) -> str:
         )
         + "</ul>",
     ]
+    if outcome.start:
+        parts.append(f"<h3>Where it started</h3>{picture(outcome.start)}")
     for number, step in enumerate(outcome.steps, 1):
-        data = base64.b64encode(step.screenshot).decode()
         state = "" if step.ok else " (did not work)"
         parts.append(f"<h3>{number}. {html.escape(step.action)}{state}</h3>")
-        parts.append(f"<img loading=lazy src='data:image/jpeg;base64,{data}'>")
+        parts.append(picture(step.screenshot))
     problems = [*outcome.seen.console, *outcome.seen.failed]
     parts.append("<h2>Console errors and failed requests</h2><ul>")
     parts.extend(f"<li>{html.escape(where)}: {html.escape(what)}</li>" for where, what in problems)
@@ -527,6 +537,7 @@ def run_one(
     (out / "report.html").write_text(page_text, encoding="utf-8")
     (out / "test_scenario.py").write_text(test_file(outcome.code), encoding="utf-8")
     save_recording(outcome, out / "recording.gif")
+    save_screen(outcome, out)
     (out / "replay.json").write_text(json.dumps(saved_run(item, outcome), indent=1), encoding="utf-8")
     return outcome
 
@@ -571,6 +582,7 @@ def replay(
         tab = open_tab(page, saved["url"])
         outcome.code.append(f"page.goto({saved['url']!r})")
         saw(outcome, page)
+        outcome.start = page.screenshot(type="jpeg", quality=50)
         replay_steps(tab, saved, outcome)
     finally:
         outcome.seconds = time.monotonic() - started
@@ -578,6 +590,7 @@ def replay(
     out.mkdir(parents=True, exist_ok=True)
     page_text = report_page(saved["url"], saved["scenario"], outcome)
     (out / "report.html").write_text(page_text, encoding="utf-8")
+    save_screen(outcome, out)
     return outcome
 
 

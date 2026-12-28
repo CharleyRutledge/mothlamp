@@ -246,3 +246,10 @@ def test_a_saved_run_is_replayed_without_claude(page: Page, tmp_path: Path) -> N
     assert broken.verdict == "failed"
     assert "no longer works" in broken.summary
     assert (tmp_path / "report.html").exists()
+
+
+def test_stray_tags_are_left_out_of_the_summary(page: Page) -> None:
+    serve(page)
+    claude = ScriptedClaude(("finish", {"result": "failed", "summary": "No pricing.</summary>"}))
+
+    assert agent.run_agent(claude, page, SITE, "Look").summary == "No pricing."

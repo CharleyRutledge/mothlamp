@@ -52,7 +52,7 @@ your API key when it first needs it, and asks again if the key is refused.
 | At the `>` prompt | What it does |
 |---|---|
 | `everything` | Test the whole site |
-| `r` | Run the last test again from its saved steps, free and without Claude |
+| `r` | Run the last test again, or all the checks after `everything`, free and without Claude |
 | `/site <address>` | Test another website |
 | `/show` | Show or hide the browser |
 | `/report` | Open the last report |
@@ -63,7 +63,7 @@ your API key when it first needs it, and asks again if the key is refused.
 |---|---|
 | `mothlamp run <address> "<scenario>" --show` | Test one scenario |
 | `mothlamp all <address>` | Test everything on a site |
-| `mothlamp again` | Run the last test again from its saved steps |
+| `mothlamp again` | Run the last test or checks again from their saved steps |
 | `mothlamp history` | Time and cost of your runs |
 | `mothlamp uninstall` | Remove the program, the command, your reports and the browsers it downloaded |
 
@@ -117,7 +117,8 @@ It cannot drag and drop, test mobile apps or judge how a page looks.
 ## What you get
 
 Each check writes a `report.html` with a screenshot of every step, a `recording.gif`, and a `test_scenario.py`
-that replays the steps. Testing everything adds one summary report, `apis.json` and `test_api.py`.
+that replays the steps. Testing everything adds one summary report, `apis.json` and `test_api.py`. The summary shows the last screen of
+every check that did not pass.
 
 Claude Haiku does the work. A simple check costs a fraction of a cent, and `mothlamp history` shows the time
 and estimated cost of your runs. Page content is sent to Claude, so test only sites you are allowed to test.

@@ -58,7 +58,7 @@ def step_line(number: int, action: str, ok: bool) -> str:
 
 HELP = """  Type what to test, such as: log in and check that the dashboard is shown
 
-  r                run the last test again from its saved steps, without Claude
+  r                run the last test, or all the checks, again without Claude
   everything       explore the site, plan every check, run them and test its APIs
   /site <address>  test another website
   /show            show or hide the browser
@@ -242,33 +242,54 @@ def show_outcome(outcome, out: Path) -> None:
     print(paint(f"  {outcome.seconds:.0f}s, about {cost}, {out / 'report.html'}", "dim"))
 
 
+def last_run() -> Path | None:
+    saved = [OUT / "replay.json", OUT / "everything" / "run.json"]
+    return max((path for path in saved if path.exists()), key=lambda path: path.stat().st_mtime, default=None)
+
+
 def again(show: bool) -> int:
     import agent
     from playwright.sync_api import Error, sync_playwright
 
+    target = last_run()
+    if target is None:
+        print(paint("  There is no earlier run yet.", "dim"))
+        return 2
     try:
-        saved = json.loads((OUT / "replay.json").read_text(encoding="utf-8"))
-        print(f"\n{paint(saved['scenario'], 'bold')}\n{paint(saved['url'], 'dim')}\n")
-        numbers = itertools.count(1)
+        saved = json.loads(target.read_text(encoding="utf-8"))
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(**agent.launch_options(), headless=not show)
             try:
-                outcome = agent.replay(
-                    browser, saved, OUT, lambda step: print(step_line(next(numbers), step.action, step.ok))
-                )
+                return again_all(browser) if target.name == "run.json" else again_one(browser, saved)
             finally:
                 browser.close()
-    except FileNotFoundError:
-        print(paint("  There is no earlier run yet.", "dim"))
-        return 2
-    except (ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError):
         print(paint("  The saved run is damaged. Type the test again.", "red"))
         return 2
     except Error as error:
         print(paint(f"\nThe browser could not do that: {error.message}", "red"), file=sys.stderr)
         return 2
+
+
+def again_one(browser, saved: dict) -> int:
+    import agent
+
+    print(f"\n{paint(saved['scenario'], 'bold')}\n{paint(saved['url'], 'dim')}\n")
+    numbers = itertools.count(1)
+    outcome = agent.replay(
+        browser, saved, OUT, lambda step: print(step_line(next(numbers), step.action, step.ok))
+    )
     show_outcome(outcome, OUT)
     return 0 if outcome.verdict == "passed" else 1
+
+
+def again_all(browser) -> int:
+    import audit
+
+    checks = audit.replay(browser, OUT / "everything", print)
+    print(f"\n  {audit.tally(checks)}")
+    print(paint(f"  {OUT / 'everything' / 'replay' / 'report.html'}", "dim"))
+    return 0 if all(check["verdict"] == "passed" for check in checks) else 1
 
 
 def run(items: list[dict], show: bool) -> int:
@@ -406,7 +427,7 @@ def parser() -> argparse.ArgumentParser:
         command.add_argument("--model", help="the Claude model that runs the checks")
     for command in (one, saved):
         command.add_argument("--show", action="store_true", help="watch the browser")
-    replay = commands.add_parser("again", help="run the last test again from its saved steps")
+    replay = commands.add_parser("again", help="run the last test or checks again from saved steps")
     replay.add_argument("--show", action="store_true", help="watch the browser")
     commands.add_parser("history", help="time and cost of the runs on this computer")
     remove = commands.add_parser("uninstall", help="remove Mothlamp and everything it downloaded")
