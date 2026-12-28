@@ -109,7 +109,6 @@ pip-compile --generate-hashes --no-header --no-annotate --strip-extras -o requir
 | Run the agent | Add the secret `ANTHROPIC_API_KEY`, then start the **Agent** workflow |
 | Run `scenarios.json` daily | Add the variable `RUN_SCENARIOS` with the value `true` |
 
-
 Each agent run is billed to your key.
 
 ## More
