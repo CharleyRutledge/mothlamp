@@ -2,6 +2,7 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 import sys
 from pathlib import Path
 
@@ -48,11 +49,19 @@ def forget_windows_path(folder: Path) -> None:
         winreg.SetValueEx(key, "Path", 0, kind, ";".join(kept))
 
 
-def remove_empty(folder: Path) -> bool:
-    if folder.is_dir() and not any(folder.iterdir()):
-        folder.rmdir()
-        return True
-    return False
+def remove_windows_command(command: Path) -> None:
+    folder = command.parent
+    if all(item == command for item in folder.iterdir()):
+        forget_windows_path(folder)
+    later = f'ping -n 3 127.0.0.1 >nul & del /f /q "{command}" & rmdir "{folder}" & rmdir "{folder.parent}"'
+    subprocess.Popen(
+        f'cmd /d /s /c "{later}"',
+        cwd=Path.home(),
+        creationflags=subprocess.CREATE_NO_WINDOW,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
 
 
 def agreed() -> bool:
@@ -85,10 +94,10 @@ def uninstall(app: Path, launcher: str, browsers: bool, confirmed: bool) -> int:
     os.chdir(Path.home())
     for folder in folders:
         delete_folder(folder)
-    command.unlink()
-    if os.name == "nt" and remove_empty(command.parent):
-        forget_windows_path(command.parent)
-        remove_empty(command.parent.parent)
+    if os.name == "nt":
+        remove_windows_command(command)
+    else:
+        command.unlink()
     print("Mothlamp is uninstalled.")
     if not browsers:
         print(f"The browsers are still in {browser_folder()}.")

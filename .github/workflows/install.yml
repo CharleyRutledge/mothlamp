@@ -59,6 +59,7 @@ jobs:
           $output = cmd /c "mothlamp uninstall --yes 2>&1" | Out-String
           Write-Host $output
           if ($LASTEXITCODE -ne 0) { throw "Uninstall exited with $LASTEXITCODE" }
-          if ($output -match "batch file cannot be found") { throw "The command deleted itself badly" }
+          if ($output -match "cannot find") { throw "The command deleted itself badly" }
+          Start-Sleep -Seconds 8
           if (Test-Path "$env:LOCALAPPDATA\mothlamp") { throw "Files were left behind" }
           if ([Environment]::GetEnvironmentVariable("Path", "User") -like "*mothlamp*") { throw "PATH was not cleaned" }
