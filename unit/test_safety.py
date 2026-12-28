@@ -190,6 +190,19 @@ def test_a_long_page_can_be_read_in_parts(browser: Browser, sites, tmp_path: Pat
     assert outcome.verdict == "passed"
 
 
+def test_the_page_title_can_be_checked(browser: Browser, sites, tmp_path: Path) -> None:
+    mine, _ = sites
+    mine.pages["/"] = "<title>Lamps (new) - Wick</title><h1>Hello</h1>"
+    right = ("check_title", {"text": "Lamps (new)"})
+    assert run(browser, tmp_path, mine.url, right, finish("passed")).verdict == "passed"
+    code = (tmp_path / "test_scenario.py").read_text()
+    assert "document.title.includes" in code
+
+    wrong = ("check_title", {"text": "Candles"})
+    assert run(browser, tmp_path, mine.url, wrong, finish("failed")).verdict == "failed"
+    assert "Candles" in (tmp_path / "test_scenario.py").read_text()
+
+
 def test_results_of_an_earlier_site_are_set_aside(tmp_path: Path) -> None:
     out = tmp_path / "everything"
     for text in ("first", "second"):

@@ -142,7 +142,7 @@ after the site changes a lot.
 ## What it can do
 
 Click, type, choose from lists, press keys, hover, resize the window, follow new tabs, upload a small text
-file, answer pop-up boxes, check that something is not shown and see which element has keyboard focus. Links to other websites are not loaded; it
+file, answer pop-up boxes, check the page title, check that something is not shown and see which element has keyboard focus. Links to other websites are not loaded; it
 checks that they lead to the right address.
 
 It cannot drag and drop, test mobile apps or judge how a page looks.

@@ -118,6 +118,7 @@ TOOLS = [
         "Verify that text is not visible, only when the scenario says it must not be.",
         text=TEXT,
     ),
+    tool("check_title", "Verify that the page title, shown on the browser tab, contains this.", text=TEXT),
     tool("check_url", "Verify that the address now open, or just asked for, contains this.", text=TEXT),
     tool(
         "finish",
@@ -306,7 +307,8 @@ def snapshot(page: Page, number: int = 1) -> str:
             "you say that something is missing. The check tools look at the whole page.\n"
         )
     focus = page.evaluate(FOCUS)
-    return f"URL: {page.url}\nKeyboard focus: {focus}\n{more}{parts[number - 1]}"
+    heading = f"URL: {page.url}\nPage title: {page.title()}"
+    return f"{heading}\nKeyboard focus: {focus}\n{more}{parts[number - 1]}"
 
 
 def main_frame(request) -> bool:
@@ -351,6 +353,15 @@ def check_url(tab: Tab, text: str) -> str:
     return f"page.wait_for_url(lambda url: {text!r} in url)"
 
 
+def check_title(tab: Tab, text: str) -> str:
+    expect(tab.page).to_have_title(re.compile(re.escape(text)), timeout=TIMEOUT_MS)
+    return title_check(text)
+
+
+def title_check(text: str) -> str:
+    return f"page.wait_for_function('text => document.title.includes(text)', arg={text!r})"
+
+
 def set_dialog(tab: Tab, accept: bool, text: str) -> list[str]:
     tab.accept, tab.typed = accept, text
     answer = f"dialog.accept({text!r})" if accept else "dialog.dismiss()"
@@ -386,6 +397,8 @@ def refuse_forbidden(tab: Tab, name: str, given: dict) -> None:
 def act(tab: Tab, name: str, given: dict) -> list[str]:
     if name == "check_url":
         return [check_url(tab, given["text"])]
+    if name == "check_title":
+        return [check_title(tab, given["text"])]
     if name == "check_dialog":
         return check_dialog(tab, given["text"])
     if name == "check_focus":
@@ -441,6 +454,7 @@ def missed_check(name: str, given: dict) -> str:
     return {
         "check_text": f"expect(page.get_by_text({text!r}).filter(visible=True).first).to_be_visible()",
         "check_gone": f"expect(page.get_by_text({text!r}).filter(visible=True)).to_have_count(0)",
+        "check_title": title_check(text),
         "check_url": f"page.wait_for_url(lambda url: {text!r} in url)",
         "check_focus": f"assert {text.lower()!r} in page.evaluate({FOCUS!r}).lower()",
     }.get(name, "")
