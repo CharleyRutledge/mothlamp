@@ -209,7 +209,7 @@ def run(items: list[dict], show: bool) -> int:
                         say(step_line(next(numbers), step.action, step.ok))
 
                     outcome = agent.run_one(browser, claude, item, out, OUT / "history.jsonl", show_step)
-                color = "green" if outcome.verdict == "passed" else "red"
+                color = {"passed": "green", "failed": "red"}.get(outcome.verdict, "amber")
                 print(f"\n  {paint(outcome.verdict.upper(), color)}  {outcome.summary}")
                 cost = usage.money(outcome.cost)
                 print(paint(f"  {outcome.seconds:.0f}s, about {cost}, {out / 'report.html'}", "dim"))
@@ -263,7 +263,8 @@ def open_history() -> int:
     for line in usage.totals(records):
         print(line)
     for record in records[-10:]:
-        verdict = paint(f"{record['verdict']:<10}", "green" if record["verdict"] == "passed" else "red")
+        color = {"passed": "green", "failed": "red"}.get(record["verdict"], "amber")
+        verdict = paint(f"{record['verdict']:<15}", color)
         print(f"  {record['when']}  {verdict} {usage.money(record['cost'])}  {record['scenario'][:60]}")
     return 0
 

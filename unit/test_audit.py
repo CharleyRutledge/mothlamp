@@ -20,7 +20,7 @@ class Claude:
         self.calls: list[list] = [
             ("plan", {"checks": [{"name": "Heading", "scenario": "See the Shop heading"}]}),
             ("check_text", {"text": "Shop"}),
-            ("finish", {"passed": True, "summary": "The heading is shown."}),
+            ("finish", {"result": "passed", "summary": "The heading is shown."}),
         ]
 
     def create(self, **request) -> SimpleNamespace:

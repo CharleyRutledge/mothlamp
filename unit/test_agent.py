@@ -35,7 +35,7 @@ def test_a_checked_scenario_passes_and_becomes_a_test(page: Page) -> None:
         ("fill", {"label": "Name", "text": "Ada"}),
         ("click", {"role": "button", "name": "Send"}),
         ("check_text", {"text": "Thank you"}),
-        ("finish", {"passed": True, "summary": "The form thanks the visitor."}),
+        ("finish", {"result": "passed", "summary": "The form thanks the visitor."}),
     )
 
     outcome = agent.run_agent(claude, page, SITE, "Send the form")
@@ -52,7 +52,7 @@ def test_a_field_with_only_a_placeholder_can_be_filled(page: Page) -> None:
     page.route("**/*", lambda route: route.fulfill(content_type="text/html", body=body))
     claude = ScriptedClaude(
         ("fill", {"label": "Enter your password", "text": "secret"}),
-        ("finish", {"passed": False, "summary": "Typed."}),
+        ("finish", {"result": "failed", "summary": "Typed."}),
     )
 
     outcome = agent.run_agent(claude, page, SITE, "Type a password")
@@ -63,9 +63,9 @@ def test_a_field_with_only_a_placeholder_can_be_filled(page: Page) -> None:
 
 def test_a_pass_without_a_check_is_not_accepted(page: Page) -> None:
     serve(page)
-    claude = ScriptedClaude(("finish", {"passed": True, "summary": "Looks fine."}))
+    claude = ScriptedClaude(("finish", {"result": "passed", "summary": "Looks fine."}))
 
-    assert agent.run_agent(claude, page, SITE, "Look around").verdict == "unverified"
+    assert agent.run_agent(claude, page, SITE, "Look around").verdict == "could not check"
 
 
 def test_the_agent_cannot_leave_the_site(page: Page) -> None:
@@ -73,7 +73,7 @@ def test_the_agent_cannot_leave_the_site(page: Page) -> None:
     claude = ScriptedClaude(
         ("goto", {"path": "https://elsewhere.test/"}),
         ("click", {"role": "link", "name": "Leave"}),
-        ("finish", {"passed": False, "summary": "Stayed."}),
+        ("finish", {"result": "failed", "summary": "Stayed."}),
     )
 
     outcome = agent.run_agent(claude, page, SITE, "Leave the site")
@@ -87,7 +87,7 @@ def test_each_run_is_recorded_with_its_cost_and_what_it_looked_for(page: Page, t
     serve(page)
     claude = ScriptedClaude(
         ("check_text", {"text": "Shop | home"}),
-        ("finish", {"passed": False, "summary": "Not there."}),
+        ("finish", {"result": "failed", "summary": "Not there."}),
     )
     outcome = agent.run_agent(claude, page, SITE, "Find the heading")
     outcome.seconds = 30.0
@@ -120,7 +120,7 @@ def test_a_selected_option_counts_as_shown(page: Page) -> None:
     claude = ScriptedClaude(
         ("select", {"label": "Size", "option": "Large"}),
         ("check_text", {"text": "Large"}),
-        ("finish", {"passed": True, "summary": "Large is chosen."}),
+        ("finish", {"result": "passed", "summary": "Large is chosen."}),
     )
 
     outcome = agent.run_agent(claude, page, SITE, "Choose Large")
@@ -135,7 +135,7 @@ def test_a_dropdown_without_a_label_can_be_used(page: Page) -> None:
     claude = ScriptedClaude(
         ("select", {"label": "", "option": "Option 2"}),
         ("check_text", {"text": "Option 2"}),
-        ("finish", {"passed": True, "summary": "Chosen."}),
+        ("finish", {"result": "passed", "summary": "Chosen."}),
     )
 
     assert agent.run_agent(claude, page, SITE, "Choose Option 2").verdict == "passed"
@@ -155,7 +155,7 @@ def test_a_link_to_another_website_can_be_verified_without_loading_it(page: Page
     claude = ScriptedClaude(
         ("click", {"role": "link", "name": "Docs"}),
         ("check_url", {"text": "elsewhere.test/docs"}),
-        ("finish", {"passed": True, "summary": "The link leads there."}),
+        ("finish", {"result": "passed", "summary": "The link leads there."}),
     )
 
     outcome = agent.run_agent(claude, page, SITE, "Follow the Docs link")
@@ -171,7 +171,7 @@ def test_a_link_that_opens_a_new_tab_is_followed(page: Page) -> None:
     claude = ScriptedClaude(
         ("click", {"role": "link", "name": "Open"}),
         ("check_text", {"text": "Second page"}),
-        ("finish", {"passed": True, "summary": "Opened."}),
+        ("finish", {"result": "passed", "summary": "Opened."}),
     )
 
     outcome = agent.run_agent(claude, page, SITE, "Open the second page")
@@ -179,3 +179,45 @@ def test_a_link_that_opens_a_new_tab_is_followed(page: Page) -> None:
     assert outcome.verdict == "passed"
     assert "expect_popup" in agent.test_file(outcome.code)
     assert f"{SITE}second" in outcome.pages
+
+
+ACTIONS = """<style>button:focus{outline:3px solid blue}
+#tip{display:none}#menu:hover + #tip{display:block}</style>
+<button id="menu">Menu</button><p id="tip">Secret tip</p>
+<label>Attach <input type="file" onchange="document.body.append(this.files[0].name + ' chosen')"></label>
+<button onclick="document.body.append(confirm('Are you sure?') ? 'Agreed' : 'Refused')">Ask</button>"""
+
+
+def test_hover_resize_upload_pop_ups_and_focus_work(page: Page) -> None:
+    page.route("**/*", lambda route: route.fulfill(content_type="text/html", body=ACTIONS))
+    claude = ScriptedClaude(
+        ("hover", {"role": "button", "name": "Menu"}),
+        ("check_text", {"text": "Secret tip"}),
+        ("resize", {"width": 375, "height": 700}),
+        ("upload", {"label": "Attach", "filename": "note.txt", "content": "hello"}),
+        ("check_text", {"text": "note.txt chosen"}),
+        ("set_dialog", {"accept": True, "text": ""}),
+        ("click", {"role": "button", "name": "Ask"}),
+        ("check_dialog", {"text": "Are you sure?"}),
+        ("check_text", {"text": "Agreed"}),
+        ("click", {"role": "button", "name": "Ask"}),
+        ("check_text", {"text": "Refused"}),
+        ("press", {"key": "Shift+Tab"}),
+        ("press", {"key": "Tab"}),
+        ("check_focus", {"text": "with a visible focus outline"}),
+        ("finish", {"result": "passed", "summary": "All worked."}),
+    )
+
+    outcome = agent.run_agent(claude, page, SITE, "Use every action")
+
+    assert [step.action for step in outcome.steps if not step.ok] == []
+    assert outcome.verdict == "passed"
+    assert page.viewport_size == {"width": 375, "height": 700}
+    compile(agent.test_file(outcome.code), "test_scenario.py", "exec")
+
+
+def test_what_could_not_be_done_is_not_reported_as_a_fault(page: Page) -> None:
+    serve(page)
+    claude = ScriptedClaude(("finish", {"result": "blocked", "summary": "I have no sign-in."}))
+
+    assert agent.run_agent(claude, page, SITE, "Sign in").verdict == "could not check"
