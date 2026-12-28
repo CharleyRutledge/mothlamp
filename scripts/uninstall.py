@@ -28,6 +28,25 @@ def browser_folder() -> Path:
     return Path.home() / ".cache" / "ms-playwright"
 
 
+def only_playwright_files(folder: Path) -> bool:
+    return all(item.name == ".links" or re.fullmatch(r"[a-z_]+-\d+", item.name) for item in folder.iterdir())
+
+
+def delete_browsers(app: Path) -> None:
+    folder = browser_folder()
+    python = app / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    if not folder.is_dir():
+        return
+    if not python.is_file() or subprocess.call([str(python), "-m", "playwright", "uninstall"]):
+        print(f"The browsers could not be removed. Delete this folder yourself: {folder}", file=sys.stderr)
+        return
+    links = folder / ".links"
+    if links.is_dir() and any(links.iterdir()):
+        print(f"Browsers that another Playwright project uses were kept in {folder}.")
+    elif folder.is_dir() and only_playwright_files(folder):
+        delete_folder(folder)
+
+
 def delete_folder(folder: Path) -> None:
     for parent, folders, files in os.walk(folder):
         for name in folders + files:
@@ -72,7 +91,7 @@ def agreed() -> bool:
         return False
 
 
-def uninstall(app: Path, launcher: str, browsers: bool, confirmed: bool) -> int:
+def uninstall(app: Path, launcher: str, keep_browsers: bool, confirmed: bool) -> int:
     command = installed_launcher(app, launcher)
     if not command:
         print("This is not an installed copy, so nothing was deleted.", file=sys.stderr)
@@ -80,25 +99,21 @@ def uninstall(app: Path, launcher: str, browsers: bool, confirmed: bool) -> int:
             "Run `mothlamp uninstall`. If it still says this, run the installer again first.", file=sys.stderr
         )
         return 2
-    folders = [app]
-    if browsers and browser_folder().is_dir():
-        folders.append(browser_folder())
     print("This will delete:")
-    print(f"  {app}  (the program and your run reports)")
+    print(f"  {app}  (the program, its packages and your run reports)")
     print(f"  {command}  (the mothlamp command)")
-    if len(folders) > 1:
-        print(f"  {folders[1]}  (browsers, also used by any other Playwright project)")
+    if not keep_browsers:
+        print(f"  {browser_folder()}  (the browsers Mothlamp downloaded)")
     if not confirmed and not agreed():
         print("Nothing was deleted.")
         return 1
     os.chdir(Path.home())
-    for folder in folders:
-        delete_folder(folder)
+    if not keep_browsers:
+        delete_browsers(app)
+    delete_folder(app)
     if os.name == "nt":
         remove_windows_command(command)
     else:
         command.unlink()
     print("Mothlamp is uninstalled.")
-    if not browsers:
-        print(f"The browsers are still in {browser_folder()}.")
     return 0

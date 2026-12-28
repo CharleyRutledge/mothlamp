@@ -6,21 +6,14 @@ Draws your bugs into the light.
 
 [![Tests](https://github.com/CharleyRutledge/mothlamp/actions/workflows/tests.yml/badge.svg)](https://github.com/CharleyRutledge/mothlamp/actions/workflows/tests.yml)
 
-Manual testing is slow and hard to show. This project has an agent that tests a website from a plain-English
-scenario, and a test suite that shows on every pull request what was checked and how the pages looked.
+Test any website by saying what to check in plain English. Claude drives a real browser, verifies the result,
+and saves the steps as a test you can rerun without Claude.
 
-- **Agent:** Claude drives a browser, verifies the result, and saves its steps as a normal test
-- **Coverage:** three browser engines and eight screen sizes, with visual, accessibility, speed, and flakiness checks
-- **Evidence:** one HTML report per pull request, with screenshots
+![The agent carrying out a scenario on a shop](docs/images/agent.gif)
 
-It tests the [Bellatrix demo shop](https://demos.bellatrix.solutions/), a public practice site, and is built with
-Python, pytest, Playwright, and Bazel.
+## Install
 
-![The test report](docs/images/report.png)
-
-## Try it
-
-You need git, Python 3.11 or newer and an Anthropic API key.
+You need git, Python 3.11 or newer and an [Anthropic API key](https://platform.claude.com/).
 
 macOS, Linux or WSL:
 
@@ -34,174 +27,100 @@ Windows PowerShell:
 irm https://raw.githubusercontent.com/CharleyRutledge/mothlamp/main/install.ps1 | iex
 ```
 
-Then run it from any folder:
+Run the same line again to update.
+
+## Use
 
 ```bash
 mothlamp
 ```
 
-Running the install line again updates it, and `mothlamp uninstall` removes it. From a clone of this repository, use `./mothlamp setup` and then
-`./mothlamp`.
+Give it a website, then type what to test:
 
-Mothlamp greets you with a moth beside an oil lamp, asks what to test, shows the browser working, and
-prints each step. Type a test at the `>` prompt, or `/help` for the commands.
+```text
+> log in as jane with password secret123 and check that the dashboard is shown
+```
 
-![A moth flying around an oil lamp in the terminal](docs/images/moth.png)
+![A moth beside an oil lamp in the terminal](docs/images/moth.png)
 
-The picture holds still. While the agent works, a small one-line moth slowly moves its wings. To stop that too,
-set `MOTHLAMP_STILL` to `1` before you start.
+| At the `>` prompt | What it does |
+|---|---|
+| `/site <address>` | Test another website |
+| `/show` | Show or hide the browser |
+| `/report` | Open the last report |
+| `/history` | Time and cost of your runs |
+| `/quit` | Leave |
 
 | Command | What it does |
 |---|---|
-| `mothlamp` | Asks for a website and a scenario |
-| `mothlamp run URL "scenario" --show` | Tests one scenario and shows the browser |
-| `mothlamp scenarios` | Runs every scenario in `scenarios.json` |
-| `mothlamp history` | Time and cost of the runs on this computer |
-| `mothlamp tests -n 4` | Runs the browser tests |
-| `mothlamp uninstall` | Lists what it will delete, asks, then removes the installed copy |
+| `mothlamp run <address> "<scenario>" --show` | Test one scenario |
+| `mothlamp history` | Time and cost of your runs |
+| `mothlamp uninstall` | Remove the program, the command, your reports and the browsers it downloaded |
 
-## The agent
+`uninstall` lists what it will delete and asks first. Add `--keep-browsers` to leave the browsers.
 
-Give it a website and a scenario in plain English. Claude drives the browser, checks what the scenario
-expects, and writes `report/agent/report.html` with a screenshot of every step, a `recording.gif` of the run,
-and a `test_scenario.py` that replays the steps without Claude.
+The welcome picture holds still. A small moth moves its wings while the agent works; set `MOTHLAMP_STILL` to
+`1` to stop that too.
 
-![The agent adding a product to the cart and checking the total](docs/images/agent.gif)
+## What you get
 
-```bash
-ant auth login
-python scripts/agent.py https://demos.bellatrix.solutions/ "Add Falcon 9 to the cart and check the total includes VAT"
-```
+Each run writes a `report.html` with a screenshot of every step, a `recording.gif`, and a `test_scenario.py`
+that replays the steps. It records the time taken, the pages visited, what was checked and an estimated cost,
+worked out from list prices.
 
-Instead of signing in, you can set `ANTHROPIC_API_KEY`. The `ant` command comes from the
-[Claude CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart).
+The agent cannot open pages outside the site you give it, and a pass is only accepted if it verified something
+on the page. Page content is sent to Claude, so test only sites you are allowed to test.
 
-To run it on GitHub, add a repository secret named `ANTHROPIC_API_KEY`, then start the **Agent** workflow
-from the Actions tab. Each run is billed to that key.
+## Example test suite
 
-Leave both inputs empty, or run `python scripts/agent.py`, to run every scenario in `scenarios.json`. To run
-them daily on GitHub, add a repository variable named `RUN_SCENARIOS` with the value `true`.
+The repository also holds a hand-written test suite for one public practice shop, the
+[Bellatrix demo shop](https://demos.bellatrix.solutions/), to show how results are reported on a project.
 
-The agent cannot open pages outside the site you give it, and a pass is only accepted if it verified
-something on the page. Give it only sites you are allowed to test.
-
-### Time and cost
-
-Every run records how long it took, the pages it looked at, what it looked for, and an estimated cost from the
-tokens used. Each run's report shows its own figures, and `history.html` shows all runs with totals by month.
-Runs on GitHub are kept in [agent/history.md on the `pr-reports` branch](../../blob/pr-reports/agent/history.md).
-The cost is worked out from list prices; the Claude Console shows what you are billed.
-
-## What is tested
+![The test report](docs/images/report.png)
 
 | Area | Checks | File |
 |---|---|---|
-| Shop | Product list, price sorting, search with and without matches | `tests/test_shop.py` |
+| Shop | Product list, price sorting, search | `tests/test_shop.py` |
 | Cart | Totals with VAT, removing an item, checkout summary | `tests/test_cart.py` |
-| Forms and navigation | Contact form validation, login form, main menu | `tests/test_forms_and_navigation.py` |
+| Forms and navigation | Contact form, login form, main menu | `tests/test_forms_and_navigation.py` |
 
-The demo site is shared, so the tests never place an order, send the contact form, or submit a login.
+It runs in Chromium, Firefox and WebKit at eight screen sizes, listed in `screens.bzl`. It never places an
+order, sends a form or submits a login.
 
-### Known defects found
+It found two faults in the shop, marked `xfail` so they are reported without failing the run:
 
-- Clicking **Submit** on an empty contact form shows no error messages; the browser console logs
-  `Failed to update token`.
-- Searching for "Falcon" lists two products, but the count below them says "Showing all 4 results". The agent
-  noticed this while running a search scenario.
+- Submitting an empty contact form shows no error messages.
+- A search lists two products while the count below says four. The agent noticed this one.
 
-The tests for these are marked `xfail`, so they are reported without failing the run.
+On every pull request, GitHub Actions posts a report with screenshots at every size, visual differences,
+accessibility problems, slow pages, flaky tests and the changed files.
 
-## Screen sizes
+### Lightpanda
 
-Every browser test runs in Chromium, Firefox, and WebKit (the engine of Safari) at eight sizes, listed in
-`screens.bzl`: small phone, phone, phone landscape, tablet, tablet landscape, laptop, desktop, and large desktop.
-To run one size in one browser:
+The suite runs a second time in [Lightpanda](https://github.com/lightpanda-io/browser), a lightweight headless
+browser, at laptop size on Linux. It is a quick check in a different engine. Lightpanda draws no styles or
+images, so it takes no screenshots, and the agent and the `mothlamp` command do not use it.
 
-```bash
-pytest --screen phone=390x844 --browser webkit
-```
-
-## Pull request reports
-
-GitHub Actions lints and runs the tests with Bazel on every pull request and push to `main`, first in
-Chromium, Firefox, and WebKit, then in [Lightpanda](https://github.com/lightpanda-io/browser), a lightweight headless browser.
-
-Each pull request gets a comment that shows the screenshots and links to one HTML page with:
-
-- what changed, why, and what was tested (from the pull request description)
-- results from every browser, for each screen size
-- slow pages: over twice the usual load time, and at least two seconds more; these fail the run
-- visual comparison: before, after, and highlighted differences from the last run on `main`
-- accessibility problems found by [axe-core](https://github.com/dequelabs/axe-core)
-- flaky tests: ones that both passed and failed in the last 30 runs on `main`
-- a Chromium screenshot from every test at every size
-- every changed file and its diff
-
-The screenshots come from the live shop, so a visual difference can mean the shop changed, not this code.
-Accessibility problems are reported without failing the run, because the shop is not ours to fix.
-
-The workflow stores the comment's images on a separate `pr-reports` branch. Pull requests from forks get the
-HTML report only.
-
-The check fails if the description leaves out **What changed**, **Why**, or **What was tested**.
-
-If the daily run fails, the workflow opens an issue, or comments on the one already open.
-
-## Public report
-
-The latest run on `main` can be published as a web page without any source code. It is off by default, and
-the page is visible to anyone. To turn it on:
-
-1. In **Settings > Pages**, set the source to **GitHub Actions**. A private repository needs a paid plan.
-2. In **Settings > Secrets and variables > Actions > Variables**, add `PUBLISH_REPORT` with the value `true`.
-
-## Run it
-
-Needs Python 3.11 or newer.
+## Development
 
 ```bash
 git clone https://github.com/CharleyRutledge/mothlamp.git
 cd mothlamp
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-playwright install chromium firefox webkit
-pytest
+./mothlamp setup
+./mothlamp tests -n 4
 ```
 
-Useful options:
+`setup` installs Chromium. For the other two engines, run `.venv/bin/playwright install firefox webkit`, then
+use `./mothlamp tests --browser webkit`. To run on Lightpanda:
 
 ```bash
-pytest --headed
-pytest -n 4
-pytest tests/test_cart.py
+LIGHTPANDA=1 ./mothlamp tests --screenshot off --tracing off
 ```
 
-To run on Lightpanda (Linux or macOS):
+With [Bazelisk](https://github.com/bazelbuild/bazelisk), `bazelisk test //...` runs everything and reuses
+passing results until files change. A daily run on GitHub ignores the cache.
 
-```bash
-LIGHTPANDA=1 pytest --screenshot off --tracing off
-```
-
-Lightpanda does not render CSS or images, so screenshots in the report come from Chromium.
-
-## Run with Bazel
-
-Install [Bazelisk](https://github.com/bazelbuild/bazelisk) and the browsers (`playwright install chromium firefox webkit`), then:
-
-```bash
-bazelisk test //...
-LIGHTPANDA=1 bazelisk test //... --test_tag_filters=lightpanda
-```
-
-Bazel caches passing results and reruns a test only when its files or dependencies change. A cached pass
-does not show how the live site behaves now; the pull request report labels such results `cached`. To force
-every test to run, add `--nocache_test_results`.
-
-A daily run on `main`, and any run started by hand, ignores cached results, so a broken shop shows up
-within about a day.
-
-## Lint
+Lint, which also rejects comments and emojis:
 
 ```bash
 ruff check .
@@ -210,29 +129,25 @@ yamllint --strict .
 python scripts/lint.py
 ```
 
-The last command rejects comments, docstrings, and emojis, and any script or workflow that is missing from
-the [system design](docs/system-design.md).
-
-## Updating versions
-
-Dependabot opens weekly pull requests for Python packages, Bazel modules, and GitHub Actions. To change the
-Python packages yourself, edit `requirements.in` and run:
+Dependabot proposes version updates weekly. To change packages yourself, edit `requirements.in`, then run:
 
 ```bash
 pip install pip-tools
 pip-compile --generate-hashes --no-header --no-annotate --strip-extras -o requirements.txt requirements.in
 ```
 
-When a test fails, its screenshot and trace are saved in `test-results/`. Open a trace with
-`playwright show-trace test-results/<folder>/trace.zip`.
+## On GitHub
 
-## AI-assisted manual testing
-
-`.github/` holds custom agents, prompts, and guidelines for GitHub Copilot in VS Code, used with the
-[Playwright MCP server](https://github.com/microsoft/playwright-mcp):
-
-| Folder | Contents |
+| To | Do this |
 |---|---|
-| `.github/agents/` | Explore a site; generate tests from what was found |
-| `.github/prompts/` | Write a test plan, test manually and report, automate a form |
-| `.github/instructions/` | The conventions generated tests should follow |
+| Run the agent | Add the secret `ANTHROPIC_API_KEY`, then start the **Agent** workflow |
+| Run `scenarios.json` daily | Add the variable `RUN_SCENARIOS` with the value `true` |
+| Publish the test report as a web page | Set Pages to **GitHub Actions** and add the variable `PUBLISH_REPORT` as `true` |
+
+Each agent run is billed to your key. A published report is visible to anyone.
+
+## More
+
+- [System design](docs/system-design.md)
+- `.github/agents/`, `.github/prompts/` and `.github/instructions/` hold GitHub Copilot helpers for exploring a
+  site and writing tests with the [Playwright MCP server](https://github.com/microsoft/playwright-mcp).

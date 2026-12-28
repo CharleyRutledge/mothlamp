@@ -52,6 +52,8 @@ jobs:
           mothlamp uninstall --yes
           test ! -e "$HOME/.mothlamp"
           test ! -e "$HOME/.local/bin/mothlamp"
+          test ! -e "$HOME/.cache/ms-playwright"
+          test ! -e "$HOME/Library/Caches/ms-playwright"
       - name: Uninstall on Windows
         if: runner.os == 'Windows'
         shell: powershell
@@ -62,4 +64,8 @@ jobs:
           if ($output -match "cannot find") { throw "The command deleted itself badly" }
           Start-Sleep -Seconds 8
           if (Test-Path "$env:LOCALAPPDATA\mothlamp") { throw "Files were left behind" }
+          if (Test-Path "$env:LOCALAPPDATA\ms-playwright") {
+            Get-ChildItem "$env:LOCALAPPDATA\ms-playwright" -Force
+            throw "Browsers were left behind"
+          }
           if ([Environment]::GetEnvironmentVariable("Path", "User") -like "*mothlamp*") { throw "PATH was not cleaned" }
