@@ -71,44 +71,17 @@ worked out from list prices.
 The agent cannot open pages outside the site you give it, and a pass is only accepted if it verified something
 on the page. Page content is sent to Claude, so test only sites you are allowed to test.
 
-## Example test suite
-
-The repository also holds a hand-written test suite for one public practice shop, the
-[Bellatrix demo shop](https://demos.bellatrix.solutions/), to show how results are reported on a project.
-
-![The test report](docs/images/report.png)
-
-| Area | Checks | File |
-|---|---|---|
-| Shop | Product list, price sorting, search | `tests/test_shop.py` |
-| Cart | Totals with VAT, removing an item, checkout summary | `tests/test_cart.py` |
-| Forms and navigation | Contact form, login form, main menu | `tests/test_forms_and_navigation.py` |
-
-It runs in Chromium, Firefox and WebKit at eight screen sizes, listed in `screens.bzl`. It never places an
-order, sends a form or submits a login.
-
-It found two faults in the shop, marked `xfail` so they are reported without failing the run:
-
-- Submitting an empty contact form shows no error messages.
-- A search lists two products while the count below says four. The agent noticed this one.
-
-On every pull request, GitHub Actions posts a report with screenshots at every size, visual differences,
-accessibility problems, slow pages, flaky tests and the changed files.
-
 ## Development
 
 ```bash
 git clone https://github.com/CharleyRutledge/mothlamp.git
 cd mothlamp
 ./mothlamp setup
-./mothlamp tests -n 4
+.venv/bin/pytest
 ```
 
-`setup` installs Chromium. For the other two engines, run `.venv/bin/playwright install firefox webkit`, then
-use `./mothlamp tests --browser webkit`.
-
 With [Bazelisk](https://github.com/bazelbuild/bazelisk), `bazelisk test //...` runs everything and reuses
-passing results until files change. A daily run on GitHub ignores the cache.
+passing results until files change.
 
 Lint, which also rejects comments and emojis:
 
@@ -118,6 +91,9 @@ ruff format --check .
 yamllint --strict .
 python scripts/lint.py
 ```
+
+On every pull request, GitHub Actions posts a report of what changed, why, what was tested, the unit test results
+and the changed files. The description needs **What changed**, **Why** and **What was tested**.
 
 Dependabot proposes version updates weekly. To change packages yourself, edit `requirements.in`, then run:
 
@@ -132,9 +108,9 @@ pip-compile --generate-hashes --no-header --no-annotate --strip-extras -o requir
 |---|---|
 | Run the agent | Add the secret `ANTHROPIC_API_KEY`, then start the **Agent** workflow |
 | Run `scenarios.json` daily | Add the variable `RUN_SCENARIOS` with the value `true` |
-| Publish the test report as a web page | Set Pages to **GitHub Actions** and add the variable `PUBLISH_REPORT` as `true` |
 
-Each agent run is billed to your key. A published report is visible to anyone.
+
+Each agent run is billed to your key.
 
 ## More
 

@@ -1,29 +1,19 @@
 import argparse
-import base64
 import html
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
-from datetime import UTC, datetime
 from pathlib import Path
 
-import history
-import visual
-
 REQUIRED = ["What changed", "Why", "What was tested"]
-BROWSERS = ("Chromium", "Firefox", "WebKit")
-OVERVIEW_TEST = "lists-every-product"
-SHOWN_CHANGES = 4
-
 CSS = """
 body{font:15px/1.5 system-ui,sans-serif;max-width:960px;margin:2rem auto;padding:0 1rem;color:#1f2328}
 table{border-collapse:collapse;width:100%}td,th{border:1px solid #d0d7de;padding:.35rem .6rem;text-align:left}
 pre{background:#f6f8fa;padding:.75rem;overflow:auto;font-size:12px;white-space:pre-wrap}
 td{overflow-wrap:anywhere}
-img{max-width:100%;border:1px solid #d0d7de}summary{cursor:pointer;padding:.25rem 0}
+summary{cursor:pointer;padding:.25rem 0}
 .passed{color:#1a7f37}.failed{color:#cf222e;font-weight:700}.other{color:#9a6700}
 .add{color:#1a7f37}.del{color:#cf222e}.tag{background:#ddf4ff;border-radius:4px}
 .tag{padding:0 .4rem;font-size:12px}
@@ -83,147 +73,12 @@ def totals(results: list[dict]) -> str:
     return f"{text} ({reused} reused from cache)" if reused else text
 
 
-def size_order(screen: str) -> int:
-    order = ["small-phone", "phone", "phone-landscape", "tablet", "tablet-landscape", "laptop", "desktop"]
-    return order.index(screen) if screen in order else len(order)
-
-
-def screens(results: list[dict]) -> list[str]:
-    return sorted({r.get("screen", "unknown") for r in results}, key=size_order)
-
-
-def accessibility(results: list[dict]) -> list[tuple[str, str, str, list[str]]]:
-    found: dict[str, tuple[str, str, set[str]]] = {}
-    for result in results:
-        for problem in result.get("accessibility", []):
-            entry = found.setdefault(problem["id"], (problem["impact"], problem["help"], set()))
-            entry[2].add(result.get("screen", "unknown"))
-    ranks = ["critical", "serious", "moderate", "minor", "unknown"]
-    return sorted(
-        ((rule, impact, text, sorted(seen, key=size_order)) for rule, (impact, text, seen) in found.items()),
-        key=lambda row: (ranks.index(row[1]) if row[1] in ranks else len(ranks), row[0]),
-    )
-
-
-def table(header: list[str], rows: list[list[str]]) -> str:
-    head = "".join(f"<th>{html.escape(cell)}</th>" for cell in header)
-    body = "".join("<tr>" + "".join(f"<td>{html.escape(c)}</td>" for c in row) + "</tr>" for row in rows)
-    return f"<table><tr>{head}</tr>{body}</table>"
-
-
-def image(path: Path) -> str:
-    data = base64.b64encode(path.read_bytes()).decode()
-    return f"<img loading=lazy src='data:image/jpeg;base64,{data}'>"
-
-
-def findings_html(
-    runs: dict, problems: list, unstable: list, slower: list, moved: list, new: list, folder: Path
-) -> list:
-    chromium = runs["Chromium"]
-    out = ["<h2>Screen sizes</h2>"]
-    rows = []
-    for screen in screens(chromium):
-        cells = [totals([r for r in runs[e] if r.get("screen", "unknown") == screen]) for e in BROWSERS]
-        rows.append([screen, *cells])
-    out.append(table(["Screen", *BROWSERS], rows))
-    out.append(
-        "<h2>Slow pages</h2><p>Pages that took over twice as long to load as usual, and at least "
-        "two seconds more.</p>"
-    )
-    out.append(
-        table(["Test", "Now", "Usual"], [[n, f"{now:.1f}s", f"{usual:.1f}s"] for n, now, usual in slower])
-        if slower
-        else "<p>None.</p>"
-    )
-    out.append("<h2>Flaky tests</h2><p>Tests that both passed and failed in recent runs on main.</p>")
-    out.append(
-        table(["Test", "Passed", "Failed"], [[n, str(p), str(f)] for n, p, f in unstable])
-        if unstable
-        else "<p>None recorded.</p>"
-    )
-    out.append(
-        "<h2>Visual comparison</h2><p>Screenshots compared with the last run on main. "
-        f"{len(moved)} changed, {len(new)} have nothing to compare with.</p>"
-    )
-    for name, share in moved:
-        out.append(f"<details><summary>{html.escape(name)}: {share:.1%} of pixels differ</summary>")
-        for label, kind in (("Before", "baseline"), ("After", "shots"), ("Difference", "diffs")):
-            out.append(f"<h4>{label}</h4>{image(folder / kind / name)}")
-        out.append("</details>")
-    out.append("<h2>Accessibility</h2><p>Found by axe-core where each test ended.</p>")
-    rows = [[rule, impact, text, ", ".join(seen)] for rule, impact, text, seen in problems]
-    out.append(table(["Rule", "Impact", "Problem", "Screens"], rows) if rows else "<p>Nothing found.</p>")
-    return out
-
-
-def screenshots_html(results: list[dict], changed: set[str]) -> list[str]:
-    out = ["<h2>Screenshots</h2><p>Where each test ended, grouped by screen size.</p>"]
-    for screen in screens(results):
-        shots = [r for r in results if r.get("screen", "unknown") == screen and r.get("screenshot")]
-        shots.sort(key=lambda r: r["test"].split("::")[0] not in changed)
-        out.append(f"<details><summary><b>{html.escape(screen)}</b> ({len(shots)})</summary>")
-        for result in shots:
-            touched = result["test"].split("::")[0] in changed
-            tag = " <span class=tag>changed here</span>" if touched else ""
-            tag += cached_tag(result)
-            out.append(
-                f"<details><summary>{html.escape(result['test'])}{tag} "
-                f"<span class='{css_class(result['outcome'])}'>{result['outcome']}</span></summary>"
-                f"<img loading=lazy src='data:image/jpeg;base64,{result['screenshot']}'></details>"
-            )
-        out.append("</details>")
-    return out
-
-
-def publish_image(folder: Path, kind: str, name: str, image_base: str) -> str:
-    target = folder / "publish" / kind / name
-    target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(folder / kind / name, target)
-    url = f"{image_base}/{kind}/{name}?raw=true"
-    return f'<a href="{url}"><img src="{url}" width="240"></a>'
-
-
-def comment_images(folder: Path, image_base: str, moved: list) -> list[str]:
-    out = []
-    if moved:
-        out += [
-            "",
-            "### What looks different",
-            "<table><tr><th>Before</th><th>After</th><th>Change</th></tr>",
-        ]
-        for name, _ in moved[:SHOWN_CHANGES]:
-            cells = [publish_image(folder, kind, name, image_base) for kind in ("baseline", "shots", "diffs")]
-            out.append("<tr>" + "".join(f'<td valign="top">{cell}</td>' for cell in cells) + "</tr>")
-            out.append(f'<tr><td colspan="3"><sub>{html.escape(name)}</sub></td></tr>')
-        out.append("</table>")
-    overview = sorted(
-        (
-            p.relative_to(folder / "shots").as_posix()
-            for p in (folder / "shots").rglob("*.jpg")
-            if OVERVIEW_TEST in p.name
-        ),
-        key=lambda name: size_order(name.split("/")[0]),
-    )
-    if overview:
-        cells = [
-            f'<td valign="top">{publish_image(folder, "shots", name, image_base)}<br>'
-            f"<sub>{html.escape(name.split('/')[0])}</sub></td>"
-            for name in overview
-        ]
-        rows = ["<tr>" + "".join(cells[i : i + 3]) + "</tr>" for i in range(0, len(cells), 3)]
-        out += ["", "### The shop at every screen size", "<table>", *rows, "</table>"]
-    return out
-
-
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build the test report.")
     parser.add_argument("--base", required=True, help="commit the changes are compared with")
     parser.add_argument("--head", default="HEAD")
     parser.add_argument("--folder", type=Path, default=Path("report"), help="holds results and output")
     parser.add_argument("--since", type=float, default=0, help="when this run started, in epoch seconds")
-    parser.add_argument("--image-base", help="web address where the published images will be")
-    parser.add_argument("--record", action="store_true", help="save this run as the history and baseline")
-    parser.add_argument("--public", action="store_true", help="also write a page without any source code")
     args = parser.parse_args()
     folder = args.folder
 
@@ -236,33 +91,16 @@ def main() -> int:
         described = {
             "what changed": title,
             "why": "Automated dependency update from Dependabot.",
-            "what was tested": "The lint checks and browser tests in this run.",
+            "what was tested": "The lint checks and unit tests in this run.",
         }
     missing = [name for name in REQUIRED if pull and not described.get(name.lower())]
 
-    runs = {}
-    for name in BROWSERS:
-        runs[name] = load_results(folder / name.lower())
-    runs["Unit"] = [r for r in runs["Chromium"] if r["test"].startswith("unit/")]
-    for name in BROWSERS:
-        runs[name] = [r for r in runs[name] if not r["test"].startswith("unit/")]
-    for results in runs.values():
-        for result in results:
-            result["cached"] = result.get("ran_at", args.since) < args.since
-
-    past = history.load(folder / "state" / "history.json")
-    now = history.add_run(past, runs, datetime.now(UTC).isoformat(timespec="seconds"))
-    unstable = history.flaky(now)
-    slower = history.slow(past, runs)
-    visual.save(runs["Chromium"], folder / "shots")
-    moved, new = visual.compare(folder / "shots", folder / "state" / "screens", folder / "diffs")
-    if (folder / "state" / "screens").exists():
-        shutil.copytree(folder / "state" / "screens", folder / "baseline", dirs_exist_ok=True)
-    problems = accessibility(runs["Chromium"])
+    results = load_results(folder / "tests")
+    for result in results:
+        result["cached"] = result.get("ran_at", args.since) < args.since
 
     span = f"{args.base}...{args.head}"
     files = [line.split("\t") for line in git("diff", "--name-status", "--no-renames", span).splitlines()]
-    changed = {name for _, name in files}
     commits = git("log", "--reverse", "--format=%h %s%n%n%b%x00", f"{args.base}..{args.head}")
 
     start = [f"<!doctype html><meta charset=utf-8><title>{html.escape(title)}</title><style>{CSS}</style>"]
@@ -273,20 +111,11 @@ def main() -> int:
         body = f"<pre>{html.escape(text)}</pre>" if text else f"<p class='failed'>{empty}</p>"
         described_html.append(f"<h2>{name}</h2>{body}")
 
-    findings = findings_html(runs, problems, unstable, slower, moved, new, folder)
     results_html = [
-        "<h2>Test results</h2><p>A cached result comes from an earlier run with the same files. "
-        "It does not show how the site behaves now.</p>"
+        f"<h2>Unit tests: {totals(results)}</h2><p>A cached result comes from an earlier run with the "
+        "same files.</p>",
+        results_table(results),
     ]
-    for name, results in runs.items():
-        results_html.append(f"<h3>{name}: {totals(results)}</h3>")
-        for screen in screens(results):
-            subset = [r for r in results if r.get("screen", "unknown") == screen]
-            results_html.append(
-                f"<details><summary>{html.escape(screen)}: {totals(subset)}</summary>"
-                f"{results_table(subset)}</details>"
-            )
-    pictures = screenshots_html(runs["Chromium"], changed)
 
     code = [f"<h2>Changed files ({len(files)})</h2>"]
     for status, name in files:
@@ -300,40 +129,16 @@ def main() -> int:
     code.append("<h2>Commits</h2>" + "".join(f"<pre>{html.escape(m)}</pre>" for m in messages))
 
     folder.mkdir(parents=True, exist_ok=True)
-    page = start + described_html + findings + results_html + pictures + code
+    page = start + described_html + results_html + code
     (folder / "pr-report.html").write_text("\n".join(page), encoding="utf-8")
-    if args.public:
-        heading = [f"<h1>Latest test run</h1><p>{datetime.now(UTC):%Y-%m-%d %H:%M} UTC</p>"]
-        public = start[:1] + heading + findings + results_html + pictures
-        (folder / "public").mkdir(exist_ok=True)
-        (folder / "public" / "index.html").write_text("\n".join(public), encoding="utf-8")
 
-    summary = ["## Test report", ""]
-    summary += [f"- **{name}:** {totals(results)}" for name, results in runs.items()]
-    summary += [
-        f"- **Screen sizes:** {', '.join(screens(runs['Chromium'])) or 'none'}",
-        f"- **Visual comparison:** {len(moved)} changed, {len(new)} with no earlier screenshot",
-        f"- **Accessibility:** {len(problems)} kinds of problem"
-        + (f" ({', '.join(f'{rule} ({impact})' for rule, impact, _, _ in problems)})" if problems else ""),
-        f"- **Flaky tests:** {len(unstable)}",
-        f"- **Slow pages:** {len(slower)}",
-    ]
+    summary = ["## Test report", "", f"- **Unit tests:** {totals(results)}"]
     for name in REQUIRED:
         summary += ["", f"### {name}", described.get(name.lower()) or "_Not filled in._"]
-    if args.image_base:
-        summary += comment_images(folder, args.image_base, moved)
     (folder / "summary.md").write_text("\n".join(summary) + "\n", encoding="utf-8")
-
-    if args.record:
-        (folder / "state").mkdir(exist_ok=True)
-        (folder / "state" / "history.json").write_text(json.dumps(now), encoding="utf-8")
-        visual.replace_baseline(folder / "shots", folder / "state" / "screens")
 
     if missing:
         print(f"Pull request description is missing: {', '.join(missing)}", file=sys.stderr)
-        return 1
-    if slower:
-        print(f"{len(slower)} pages loaded much slower than usual.", file=sys.stderr)
         return 1
     return 0
 

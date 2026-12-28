@@ -38,7 +38,16 @@ jobs:
         run: |
           mothlamp --help
           mothlamp history
-          mothlamp tests tests/test_shop.py -k lists_every_product --browser chromium
+      - name: Open the installed browser
+        shell: bash
+        run: |
+          app="$HOME/.mothlamp"
+          python="$app/.venv/bin/python"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            app="$LOCALAPPDATA/mothlamp/app"
+            python="$app/.venv/Scripts/python.exe"
+          fi
+          "$python" -c "from playwright.sync_api import sync_playwright as p; p().start().chromium.launch()"
       - name: Keep failure codes on Windows
         if: runner.os == 'Windows'
         shell: powershell

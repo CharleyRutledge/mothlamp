@@ -225,7 +225,6 @@ def parser() -> argparse.ArgumentParser:
     for command in (one, saved):
         command.add_argument("--show", action="store_true", help="watch the browser")
     commands.add_parser("history", help="time and cost of the runs on this computer")
-    commands.add_parser("tests", help="run the browser tests; extra options go to pytest")
     remove = commands.add_parser("uninstall", help="remove Mothlamp and everything it downloaded")
     remove.add_argument("--yes", action="store_true", help="do not ask first")
     remove.add_argument("--keep-browsers", action="store_true", help="leave the downloaded browsers")
@@ -235,9 +234,7 @@ def parser() -> argparse.ArgumentParser:
 def main(arguments: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if arguments is None else arguments
     top = parser()
-    args, rest = top.parse_known_args(arguments)
-    if rest and args.command != "tests":
-        top.error(f"unrecognized arguments: {' '.join(rest)}")
+    args = top.parse_args(arguments)
     if args.command == "setup":
         return setup()
     if args.command == "uninstall":
@@ -249,8 +246,6 @@ def main(arguments: list[str] | None = None) -> int:
     if VENV_PYTHON.exists() and Path(sys.prefix).resolve() != VENV.resolve():
         return subprocess.call([str(VENV_PYTHON), __file__, *arguments])
     try:
-        if args.command == "tests":
-            return subprocess.call([sys.executable, "-m", "pytest", *rest], cwd=ROOT)
         if args.command == "history":
             return open_history()
         if args.command == "scenarios":

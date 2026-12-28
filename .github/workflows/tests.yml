@@ -6,25 +6,22 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, edited]
   workflow_dispatch:
-  schedule:
-    - cron: "23 6 * * *"
 
 permissions:
-  contents: write
+  contents: read
   pull-requests: write
-  issues: write
 
 concurrency:
   group: tests-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
-  CACHE_RESULTS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'no' || 'auto' }}
+  CACHE_RESULTS: ${{ github.event_name == 'workflow_dispatch' && 'no' || 'auto' }}
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
 
@@ -53,29 +50,19 @@ jobs:
           key: bazel-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: bazel-${{ runner.os }}-
 
-      - uses: actions/cache/restore@v6
-        with:
-          path: report/state
-          key: report-state-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: report-state-
-
       - name: Install the browser
         if: ${{ !cancelled() }}
-        run: playwright install --with-deps chromium firefox webkit
+        run: playwright install --with-deps chromium
 
-      - name: Test on Chromium, Firefox, and WebKit
+      - name: Test
         if: ${{ !cancelled() }}
         run: |
           status=0
           bazelisk test //... --cache_test_results="$CACHE_RESULTS" \
             --repository_cache="$HOME/.cache/bazel-repository" \
             --disk_cache="$HOME/.cache/bazel-disk" || status=$?
-          mkdir -p report/chromium
-          cp -rL bazel-testlogs/. report/chromium/
-          for browser in firefox webkit; do
-            mkdir -p "report/$browser"
-            mv report/chromium/*_"$browser" "report/$browser/"
-          done
+          mkdir -p report/tests
+          cp -rL bazel-testlogs/. report/tests/
           exit $status
 
       - name: Build the report
@@ -83,64 +70,13 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          SHOTS_PATH: pr-${{ github.event.pull_request.number }}/${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           base="$BASE_SHA"
           git cat-file -e "$base^{commit}" 2>/dev/null || base="$HEAD_SHA~1"
           status=0
-          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
-            extra=(--image-base "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/pr-reports/$SHOTS_PATH")
-          elif [ "$GITHUB_REF" = "refs/heads/main" ]; then
-            extra=(--record --public)
-          else
-            extra=()
-          fi
-          python scripts/pr_report.py --base "$base" --head "$HEAD_SHA" --since "$STARTED" \
-            "${extra[@]}" || status=$?
+          python scripts/pr_report.py --base "$base" --head "$HEAD_SHA" --since "$STARTED" || status=$?
           if [ -f report/summary.md ]; then cat report/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
           exit $status
-
-      - name: Publish the screenshots
-        if: >-
-          !cancelled() && github.event_name == 'pull_request'
-          && github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          SHOTS_PATH: pr-${{ github.event.pull_request.number }}/${{ github.run_id }}-${{ github.run_attempt }}
-        run: |
-          [ -d report/publish ] || exit 0
-          branch="$RUNNER_TEMP/pr-reports"
-          if git ls-remote --exit-code --heads origin pr-reports; then
-            git fetch --depth=1 origin pr-reports
-            git worktree add --detach "$branch" FETCH_HEAD
-          else
-            git worktree add --orphan -b pr-reports "$branch"
-          fi
-          mkdir -p "$branch/$SHOTS_PATH"
-          cp -r report/publish/. "$branch/$SHOTS_PATH/"
-          cd "$branch"
-          git add -A
-          git -c user.name="github-actions[bot]" \
-            -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "Screenshots for $SHOTS_PATH"
-          for attempt in 1 2 3; do
-            git push origin HEAD:pr-reports && exit 0
-            git pull --rebase origin pr-reports
-          done
-          exit 1
-
-      - uses: actions/cache/save@v6
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
-        with:
-          path: report/state
-          key: report-state-${{ github.run_id }}-${{ github.run_attempt }}
-
-      - name: Keep the public page
-        if: >-
-          !cancelled() && github.event_name != 'pull_request'
-          && github.ref == 'refs/heads/main' && vars.PUBLISH_REPORT == 'true'
-        uses: actions/upload-pages-artifact@v4
-        with:
-          path: report/public
 
       - name: Upload the report
         id: report
@@ -149,14 +85,6 @@ jobs:
         with:
           path: report/pr-report.html
           archive: false
-
-      - name: Upload failure traces
-        if: ${{ failure() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: failure-traces
-          path: report/*/**/failures/
-          if-no-files-found: ignore
 
       - name: Link the report on the pull request
         if: >-
@@ -171,7 +99,7 @@ jobs:
           {
             echo "$marker"
             echo
-            echo "**[Open the HTML test report with screenshots]($REPORT_URL)**"
+            echo "**[Open the HTML test report]($REPORT_URL)**"
             tail -n +2 report/summary.md
           } > report/comment.md
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" \
@@ -181,26 +109,3 @@ jobs:
           else
             gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@report/comment.md --silent
           fi
-
-      - name: Report a failed daily run
-        if: ${{ failure() && github.event_name == 'schedule' }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bash scripts/alert.sh "The daily test run failed" "$RUN_URL"
-
-  publish:
-    needs: test
-    if: >-
-      !cancelled() && github.event_name != 'pull_request'
-      && github.ref == 'refs/heads/main' && vars.PUBLISH_REPORT == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - id: deploy
-        uses: actions/deploy-pages@v4

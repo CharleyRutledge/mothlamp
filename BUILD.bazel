@@ -1,12 +1,10 @@
 load("@pypi//:requirements.bzl", "requirement")
 load("@rules_python//python:defs.bzl", "py_test")
-load("//:screens.bzl", "SCREENS")
 
 PACKAGES = [
     requirement(package)
     for package in [
         "anthropic",
-        "axe-playwright-python",
         "pillow",
         "playwright",
         "pytest",
@@ -18,48 +16,15 @@ PACKAGES = [
 
 [
     py_test(
-        name = "%s_%s%s" % (
-            test.removeprefix("tests/").removesuffix(".py"),
-            screen.split("=")[0],
-            "" if browser == "chromium" else "_" + browser,
-        ),
-        srcs = [
-            "conftest.py",
-            "tests/bazel_runner.py",
-            "tests/conftest.py",
-            test,
-        ],
-        args = [
-            "$(rootpath %s)" % test,
-            "--screen=%s" % screen,
-            "--browser=%s" % browser,
-        ],
-        data = ["pytest.ini"],
-        main = "tests/bazel_runner.py",
-        precompile = "disabled",
-        tags = ["requires-network"],
-        deps = PACKAGES,
-    )
-    for test in glob(["tests/test_*.py"])
-    for screen in SCREENS
-    for browser in [
-        "chromium",
-        "firefox",
-        "webkit",
-    ]
-]
-
-[
-    py_test(
         name = "unit_" + test.removeprefix("unit/test_").removesuffix(".py"),
         srcs = [
             "conftest.py",
-            "tests/bazel_runner.py",
+            "unit/bazel_runner.py",
             test,
         ] + glob(["scripts/*.py"]),
         args = ["$(rootpath %s)" % test],
         data = ["pytest.ini"],
-        main = "tests/bazel_runner.py",
+        main = "unit/bazel_runner.py",
         precompile = "disabled",
         deps = PACKAGES,
     )
