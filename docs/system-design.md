@@ -1,4 +1,4 @@
-# System design
+# Mothlamp system design
 
 ## Summary
 
@@ -37,8 +37,10 @@ flowchart LR
 | `agent.yml` | Runs the agent on demand, or the scenario list daily |
 | `scenarios.json` | The scenarios the agent runs when none is given |
 | `usage.py` | Estimates the cost of each agent run and builds the history of all runs |
-| `agent_history.sh` | Loads and saves that history on the `pr-reports` branch |
+| `agent_history.sh` | Loads and saves that history, and the latest recordings, on the `pr-reports` branch |
 | `alert.sh` | Opens or updates an issue when a daily run fails |
+| `cli.py` | The `mothlamp` command: setup, live agent runs, history, and tests |
+| `mascot.py` | The moth that circles the lamp in the terminal |
 | `agent.py` | Lets Claude drive the browser, then writes a report and a replayable test |
 | `BUILD.bazel` | One test target for each test file, screen size, and browser |
 | `screens.bzl` | The screen sizes |
@@ -52,6 +54,8 @@ flowchart LR
 | `history.py` | Keeps recent results and finds flaky tests and slow pages |
 | `visual.py` | Compares screenshots with the last run on `main` |
 | `test_agent.py` | Tests the agent against a scripted stand-in for Claude |
+| `test_cli.py` | Tests the command line tool |
+| `test_mascot.py` | Tests the terminal animation |
 | `test_report.py` | Tests flaky detection, slow pages, and visual comparison |
 | `lint.py` | Rejects comments, emojis, and components missing from this page |
 | `dependabot.yml` | Opens weekly update pull requests |

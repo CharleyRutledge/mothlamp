@@ -7,6 +7,7 @@ import os
 import re
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
@@ -66,6 +67,7 @@ class Outcome:
     summary: str = "The agent did not finish."
     steps: list[Step] = field(default_factory=list)
     code: list[str] = field(default_factory=list)
+    start: bytes = b""
     pages: list[str] = field(default_factory=list)
     checks: list[dict] = field(default_factory=list)
     turns: int = 0
@@ -73,6 +75,7 @@ class Outcome:
     model: str = MODEL
     tokens: dict[str, int] = field(default_factory=lambda: dict.fromkeys(usage.TOKEN_FIELDS, 0))
     cost: float | None = 0.0
+    listener: Callable[[Step], None] | None = None
 
 
 def saw(outcome: Outcome, page: Page) -> None:
@@ -114,6 +117,7 @@ def perform(page: Page, start: str, name: str, given: dict) -> str:
         return f"page.keyboard.press({given['key']!r})"
     if name == "check_text":
         expect(page.get_by_text(given["text"]).first).to_be_visible(timeout=TIMEOUT_MS)
+        page.get_by_text(given["text"]).first.scroll_into_view_if_needed()
         return f"expect(page.get_by_text({given['text']!r}).first).to_be_visible()"
     raise ValueError(f"There is no tool called {name}.")
 
@@ -150,6 +154,8 @@ def use_tool(page: Page, start: str, block, outcome: Outcome) -> dict:
     values = ", ".join(str(value) for value in block.input.values())
     image = page.screenshot(type="jpeg", quality=50)
     outcome.steps.append(Step(f"{block.name}: {values}", "is_error" not in result, image))
+    if outcome.listener:
+        outcome.listener(outcome.steps[-1])
     return result
 
 
@@ -169,6 +175,7 @@ def run_agent(client, page: Page, url: str, scenario: str, outcome: Outcome | No
     outcome = outcome or Outcome()
     outcome.code.append(f"page.goto({url!r})")
     saw(outcome, page)
+    outcome.start = page.screenshot(type="jpeg", quality=50)
     messages = [{"role": "user", "content": f"Scenario: {scenario}\n\n{snapshot(page)}"}]
     for _ in range(MAX_TURNS):
         response = client.beta.messages.create(
@@ -208,7 +215,7 @@ def test_file(code: list[str]) -> str:
 
 def report_page(url: str, scenario: str, outcome: Outcome) -> str:
     parts = [
-        "<!doctype html><meta charset=utf-8><title>Agent test report</title>",
+        "<!doctype html><meta charset=utf-8><title>Mothlamp test report</title>",
         "<style>body{font:15px/1.5 system-ui,sans-serif;max-width:960px;margin:2rem auto}"
         "img{max-width:100%;border:1px solid #d0d7de}pre{background:#f6f8fa;padding:.75rem}</style>",
         f"<h1>{html.escape(outcome.verdict.title())}</h1>",
@@ -237,18 +244,30 @@ def report_page(url: str, scenario: str, outcome: Outcome) -> str:
     return "\n".join(parts)
 
 
-def save_recording(steps: list[Step], target: Path) -> None:
-    frames = [Image.open(io.BytesIO(step.screenshot)).convert("RGB") for step in steps]
+def save_recording(outcome: Outcome, target: Path) -> None:
+    shots = [outcome.start, *[step.screenshot for step in outcome.steps]]
+    frames = [Image.open(io.BytesIO(shot)).convert("RGB") for shot in shots if shot]
     for frame in frames:
         frame.thumbnail((800, 800))
     if frames:
         frames[0].save(target, save_all=True, append_images=frames[1:], duration=1500, loop=0)
 
 
-def scenarios(args: argparse.Namespace) -> list[dict]:
-    if args.url and args.scenario:
-        return [{"name": "", "url": args.url, "scenario": args.scenario}]
-    return json.loads(args.scenarios.read_text(encoding="utf-8"))
+def load_scenarios(path: Path) -> list[dict]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def folder_name(name: str) -> str:
+    return re.sub(r"[^A-Za-z0-9-]", "-", name)
+
+
+def launch_options() -> dict:
+    options = {}
+    if path := os.environ.get("CHROMIUM_PATH"):
+        options["executable_path"] = path
+    if proxy := os.environ.get("HTTPS_PROXY"):
+        options["proxy"] = {"server": proxy}
+    return options
 
 
 def record(item: dict, outcome: Outcome) -> dict:
@@ -275,9 +294,16 @@ def save_history(history: Path, entry: dict) -> None:
     history.with_suffix(".html").write_text(usage.page(records), encoding="utf-8")
 
 
-def run_one(browser: Browser, client, item: dict, out: Path, history: Path) -> str:
+def run_one(
+    browser: Browser,
+    client,
+    item: dict,
+    out: Path,
+    history: Path,
+    listener: Callable[[Step], None] | None = None,
+) -> Outcome:
     page = browser.new_page()
-    outcome = Outcome()
+    outcome = Outcome(listener=listener)
     started = time.monotonic()
     try:
         run_agent(client, page, item["url"], item["scenario"], outcome)
@@ -293,10 +319,13 @@ def run_one(browser: Browser, client, item: dict, out: Path, history: Path) -> s
     page_text = report_page(item["url"], item["scenario"], outcome)
     (out / "report.html").write_text(page_text, encoding="utf-8")
     (out / "test_scenario.py").write_text(test_file(outcome.code), encoding="utf-8")
-    save_recording(outcome.steps, out / "recording.gif")
+    save_recording(outcome, out / "recording.gif")
+    return outcome
+
+
+def report_line(item: dict, outcome: Outcome, out: Path) -> None:
     print(f"{outcome.verdict}: {item['scenario']}\n{outcome.summary}\nReport: {out / 'report.html'}")
     print(f"Took {outcome.seconds:.0f} seconds, estimated cost {usage.money(outcome.cost)}")
-    return outcome.verdict
 
 
 def main() -> int:
@@ -309,29 +338,23 @@ def main() -> int:
     args = parser.parse_args()
     if bool(args.url) != bool(args.scenario):
         parser.error("give both an address and a scenario, or neither to run the scenario list")
-    items = scenarios(args)
+    if args.url:
+        items = [{"name": "", "url": args.url, "scenario": args.scenario}]
+    else:
+        items = load_scenarios(args.scenarios)
     if any(urlparse(item["url"]).scheme not in ("http", "https") for item in items):
         parser.error("the address must start with http:// or https://")
 
-    launch = {}
-    if path := os.environ.get("CHROMIUM_PATH"):
-        launch["executable_path"] = path
-    if proxy := os.environ.get("HTTPS_PROXY"):
-        launch["proxy"] = {"server": proxy}
     with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(**launch)
+        browser = playwright.chromium.launch(**launch_options())
         try:
             client = anthropic.Anthropic()
-            verdicts = [
-                run_one(
-                    browser,
-                    client,
-                    item,
-                    args.out / re.sub(r"[^A-Za-z0-9-]", "-", item["name"]),
-                    args.history,
-                )
-                for item in items
-            ]
+            verdicts = []
+            for item in items:
+                out = args.out / folder_name(item["name"])
+                outcome = run_one(browser, client, item, out, args.history)
+                report_line(item, outcome, out)
+                verdicts.append(outcome.verdict)
         except (anthropic.AnthropicError, TypeError) as error:
             print(f"Could not call Claude. Is ANTHROPIC_API_KEY set? {error}", file=sys.stderr)
             return 2

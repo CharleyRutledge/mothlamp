@@ -24,6 +24,13 @@ branch="$RUNNER_TEMP/agent-history"
 git worktree add --detach "$branch" FETCH_HEAD
 mkdir -p "$branch/agent"
 cp "$folder/history.jsonl" "$folder/history.md" "$branch/agent/"
+mkdir -p "$branch/agent/recordings"
+for recording in "$folder"/recording.gif "$folder"/*/recording.gif; do
+  [ -f "$recording" ] || continue
+  name=$(basename "$(dirname "$recording")")
+  [ "$name" = agent ] && name=latest
+  cp "$recording" "$branch/agent/recordings/$name.gif"
+done
 cd "$branch"
 git add -A
 git -c user.name="github-actions[bot]" \

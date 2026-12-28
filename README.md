@@ -1,4 +1,8 @@
-# Automated Manual Testing
+<img src="docs/images/logo.svg" alt="Mothlamp logo" width="120">
+
+# Mothlamp
+
+Draws your bugs into the light.
 
 [![Tests](https://github.com/CharleyRutledge/Automated-Manual-Testing-Agent/actions/workflows/tests.yml/badge.svg)](https://github.com/CharleyRutledge/Automated-Manual-Testing-Agent/actions/workflows/tests.yml)
 
@@ -14,11 +18,38 @@ Python, pytest, Playwright, and Bazel.
 
 ![The test report](docs/images/report.png)
 
+## Try it
+
+Needs Python 3.11 or newer and an Anthropic API key. On macOS or Linux:
+
+```bash
+git clone https://github.com/CharleyRutledge/Automated-Manual-Testing-Agent.git
+cd Automated-Manual-Testing-Agent
+./mothlamp setup
+./mothlamp
+```
+
+The last command greets you with a moth circling an oil lamp, asks what to test, shows the browser working, and
+prints each step.
+
+![A moth flying around an oil lamp in the terminal](docs/images/moth.gif) On Windows, use
+`python scripts/cli.py` in place of `./mothlamp`.
+
+| Command | What it does |
+|---|---|
+| `./mothlamp` | Asks for a website and a scenario |
+| `./mothlamp run URL "scenario" --show` | Tests one scenario and shows the browser |
+| `./mothlamp scenarios` | Runs every scenario in `scenarios.json` |
+| `./mothlamp history` | Time and cost of the runs on this computer |
+| `./mothlamp tests -n 4` | Runs the browser tests |
+
 ## The agent
 
 Give it a website and a scenario in plain English. Claude drives the browser, checks what the scenario
 expects, and writes `report/agent/report.html` with a screenshot of every step, a `recording.gif` of the run,
 and a `test_scenario.py` that replays the steps without Claude.
+
+![The agent adding a product to the cart and checking the total](docs/images/agent.gif)
 
 ```bash
 ant auth login
@@ -109,7 +140,7 @@ the page is visible to anyone. To turn it on:
 
 ## Run it
 
-Needs Python 3.10 or newer.
+Needs Python 3.11 or newer.
 
 ```bash
 git clone https://github.com/CharleyRutledge/Automated-Manual-Testing-Agent.git
