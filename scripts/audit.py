@@ -9,6 +9,7 @@ from pathlib import Path
 from urllib.parse import urldefrag, urlparse
 
 import agent
+import anthropic
 import usage
 import watch
 from playwright.sync_api import Browser, Error
@@ -17,6 +18,13 @@ MAX_PAGES = 40
 PAGE_TEXT = 2500
 TYPICAL_COST = 0.02
 VARIANTS = 3
+RECOVERABLE = (
+    Error,
+    anthropic.BadRequestError,
+    anthropic.RateLimitError,
+    anthropic.InternalServerError,
+    anthropic.APIConnectionError,
+)
 RISKY = re.compile(r"log-?out|sign-?out|delete|remove|unsubscribe|deactivate|destroy|add[-_]to[-_]cart", re.I)
 FILES = re.compile(r"\.(pdf|zip|gz|exe|dmg|msi|jpe?g|png|gif|svg|webp|mp4|mp3|css|js|ico)$", re.I)
 
@@ -285,7 +293,12 @@ def run(
             say(f"\n  {number}/{len(planned)}  {item['name']}")
             folder = f"{number:02}-{agent.folder_name(item['name'])[:50]}"
             entry = {"name": item["name"], "url": site.url, "scenario": item["scenario"]}
-            outcome = agent.run_one(browser, client, entry, out / folder, history)
+            try:
+                outcome = agent.run_one(browser, client, entry, out / folder, history)
+            except RECOVERABLE as error:
+                check.update(verdict="error", summary=str(error).splitlines()[0][:200])
+                say(f"         error: {check['summary']}")
+                continue
             check.update(verdict=outcome.verdict, summary=outcome.summary, folder=folder)
             seen.add(outcome.seen)
             spent += outcome.cost or 0.0

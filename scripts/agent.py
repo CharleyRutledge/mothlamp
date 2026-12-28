@@ -120,19 +120,35 @@ def perform(page: Page, start: str, name: str, given: dict) -> str:
         )
         return f"{found}.first.fill({given['text']!r})"
     if name == "select":
-        page.get_by_label(given["label"], exact=True).first.select_option(label=given["option"])
-        return (
-            f"page.get_by_label({given['label']!r}, exact=True).first"
-            f".select_option(label={given['option']!r})"
-        )
+        return select(page, given["label"], given["option"])
     if name == "press":
         page.keyboard.press(given["key"])
         return f"page.keyboard.press({given['key']!r})"
     if name == "check_text":
-        expect(page.get_by_text(given["text"]).first).to_be_visible(timeout=TIMEOUT_MS)
-        page.get_by_text(given["text"]).first.scroll_into_view_if_needed()
-        return f"expect(page.get_by_text({given['text']!r}).first).to_be_visible()"
+        return check_text(page, given["text"])
     raise ValueError(f"There is no tool called {name}.")
+
+
+def select(page: Page, label: str, option: str) -> str:
+    named = page.get_by_label(label, exact=True).or_(page.get_by_role("combobox", name=label, exact=True))
+    if label and named.count():
+        named.first.select_option(label=option)
+        return (
+            f"page.get_by_label({label!r}, exact=True)"
+            f".or_(page.get_by_role('combobox', name={label!r}, exact=True)).first"
+            f".select_option(label={option!r})"
+        )
+    page.locator("select").filter(has_text=option).first.select_option(label=option)
+    return f"page.locator('select').filter(has_text={option!r}).first.select_option(label={option!r})"
+
+
+def check_text(page: Page, text: str) -> str:
+    if page.locator("select:visible option:checked").filter(has_text=text).count():
+        return f"expect(page.locator('option:checked').filter(has_text={text!r}).first).to_be_attached()"
+    shown = page.get_by_text(text).filter(visible=True).first
+    expect(shown).to_be_visible(timeout=TIMEOUT_MS)
+    shown.scroll_into_view_if_needed()
+    return f"expect(page.get_by_text({text!r}).filter(visible=True).first).to_be_visible()"
 
 
 def snapshot(page: Page) -> str:

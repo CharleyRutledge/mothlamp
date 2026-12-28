@@ -110,3 +110,32 @@ def test_cost_is_worked_out_from_tokens() -> None:
     tokens = {"input": 1_000_000, "output": 100_000, "cache_write": 0, "cache_read": 1_000_000}
     assert usage.cost("claude-sonnet-5-5", tokens) == pytest.approx(3.1)
     assert usage.cost("some-other-model", tokens) is None
+
+
+def test_a_selected_option_counts_as_shown(page: Page) -> None:
+    body = (
+        "<label>Size <select><option>Small</option><option>Large</option></select></label><p hidden>Large</p>"
+    )
+    page.route("**/*", lambda route: route.fulfill(content_type="text/html", body=body))
+    claude = ScriptedClaude(
+        ("select", {"label": "Size", "option": "Large"}),
+        ("check_text", {"text": "Large"}),
+        ("finish", {"passed": True, "summary": "Large is chosen."}),
+    )
+
+    outcome = agent.run_agent(claude, page, SITE, "Choose Large")
+
+    assert outcome.verdict == "passed"
+    assert "option:checked" in agent.test_file(outcome.code)
+
+
+def test_a_dropdown_without_a_label_can_be_used(page: Page) -> None:
+    body = "<select><option>Pick one</option><option>Option 2</option></select>"
+    page.route("**/*", lambda route: route.fulfill(content_type="text/html", body=body))
+    claude = ScriptedClaude(
+        ("select", {"label": "", "option": "Option 2"}),
+        ("check_text", {"text": "Option 2"}),
+        ("finish", {"passed": True, "summary": "Chosen."}),
+    )
+
+    assert agent.run_agent(claude, page, SITE, "Choose Option 2").verdict == "passed"
