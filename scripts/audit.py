@@ -11,6 +11,7 @@ from urllib.parse import urldefrag, urlparse
 
 import agent
 import anthropic
+import lessons
 import usage
 import watch
 from playwright.sync_api import Browser, Error
@@ -124,9 +125,11 @@ def explore(browser: Browser, url: str, limit: int, say: Callable[[str], None]) 
     return site
 
 
-def plan(client, site: Site, note: str) -> tuple[list[dict], float | None, str]:
+def plan(client, site: Site, note: str, notes: list[str]) -> tuple[list[dict], float | None, str]:
     pages = "\n\n".join(f"URL: {p['url']}\nTitle: {p['title']}\n{p['outline']}" for p in site.pages)
     extra = f"\n\nThe tester says: {note}" if note else ""
+    if notes:
+        extra += f"\n\n{lessons.preface(notes).strip()}"
     response = client.beta.messages.create(
         model=agent.PLANNER,
         max_tokens=PLAN_TOKENS,
@@ -338,7 +341,8 @@ def run(
         say("  The site could not be opened.")
         return 2
     say(f"\n  Planning checks for {len(site.pages)} pages")
-    planned, spent, stopped = plan(client, site, note)
+    notes = lessons.load(lessons.path_for(history), site.url)
+    planned, spent, stopped = plan(client, site, note, notes)
     if not planned:
         say(f"  No plan was made: the model stopped with {stopped}.")
         return 2
