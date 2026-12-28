@@ -54,10 +54,14 @@ The cost is worked out from list prices; the Claude Console shows what you are b
 
 The demo site is shared, so the tests never place an order, send the contact form, or submit a login.
 
-### Known defect found
+### Known defects found
 
-Clicking **Submit** on an empty contact form shows no error messages; the browser console logs
-`Failed to update token`. The test for this is marked `xfail`, so it is reported without failing the run.
+- Clicking **Submit** on an empty contact form shows no error messages; the browser console logs
+  `Failed to update token`.
+- Searching for "Falcon" lists two products, but the count below them says "Showing all 4 results". The agent
+  noticed this while running a search scenario.
+
+The tests for these are marked `xfail`, so they are reported without failing the run.
 
 ## Screen sizes
 

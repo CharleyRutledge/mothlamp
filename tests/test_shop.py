@@ -1,3 +1,6 @@
+import re
+
+import pytest
 from playwright.sync_api import Page, expect
 
 ALL_PRODUCTS = ["Falcon 9", "Proton Rocket", "Proton-M", "Saturn V", "Falcon Heavy"]
@@ -30,3 +33,14 @@ class TestShop:
     def test_search_with_no_match_says_so(self, page: Page) -> None:
         page.goto("?s=no-such-rocket&post_type=product")
         expect(page.get_by_text("No products were found matching your selection.")).to_be_visible()
+
+    @pytest.mark.xfail(
+        raises=AssertionError,
+        reason="Site defect: search finds 2 products, but the count below them says 4.",
+    )
+    def test_search_counts_agree_with_the_products_listed(self, page: Page) -> None:
+        page.goto("?s=Falcon&post_type=product")
+        expect(product_names(page)).to_have_count(2)
+        expect(page.get_by_text(re.compile("^Showing all"))).to_have_text(
+            ["Showing all 2 results"] * 2, timeout=5000
+        )
