@@ -1,0 +1,46 @@
+name: Compare
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  model:
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [claude-sonnet-5-5, claude-haiku-5-5]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MOTHLAMP_MODEL: ${{ matrix.model }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - run: pip install --require-hashes -r requirements.txt
+
+      - name: Install the browser
+        run: playwright install --with-deps chromium
+
+      - name: Run the checks
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python scripts/agent.py --scenarios evals/compare.json || test -f report/agent/history.jsonl
+
+      - name: Score against the known answers
+        run: python scripts/score.py evals/compare.json report/agent/history.jsonl
+
+      - name: Upload the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.model }}
+          path: report/agent/
+          if-no-files-found: ignore

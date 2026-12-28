@@ -113,7 +113,9 @@ def approve(checks: list[dict], cost: float, yes: bool | None = False) -> bool:
     return yes or input("  Run them all? [y/N] ").strip().lower() in ("y", "yes")
 
 
-def everything(url: str, show: bool, note: str = "", yes: bool | None = False, pages: int = 0) -> int:
+def everything(
+    url: str, show: bool, note: str = "", yes: bool | None = False, pages: int = 0, most: int = 0
+) -> int:
     import agent
     import anthropic
     import audit
@@ -133,6 +135,7 @@ def everything(url: str, show: bool, note: str = "", yes: bool | None = False, p
                 lambda checks, cost: approve(checks, cost, yes),
                 print,
                 pages or audit.MAX_PAGES,
+                most,
             )
         except (anthropic.AnthropicError, TypeError) as error:
             print(paint(f"\nCould not call Claude. Check your API key. {error}", "red"), file=sys.stderr)
@@ -279,7 +282,10 @@ def parser() -> argparse.ArgumentParser:
     whole.add_argument("--plan", action="store_true", help="explore and plan only, then stop")
     whole.add_argument("--pages", type=int, default=0, help="most pages to explore (default 40)")
     whole.add_argument("--show", action="store_true", help="watch the browser")
+    whole.add_argument("--checks", type=int, default=0, help="run only this many, most important first")
     saved = commands.add_parser("scenarios", help="run every scenario in scenarios.json")
+    for command in (one, saved, whole):
+        command.add_argument("--model", help="the Claude model that runs the checks")
     for command in (one, saved):
         command.add_argument("--show", action="store_true", help="watch the browser")
     commands.add_parser("history", help="time and cost of the runs on this computer")
@@ -293,6 +299,8 @@ def main(arguments: list[str] | None = None) -> int:
     arguments = sys.argv[1:] if arguments is None else arguments
     top = parser()
     args = top.parse_args(arguments)
+    if getattr(args, "model", None):
+        os.environ["MOTHLAMP_MODEL"] = args.model
     if args.command == "setup":
         return setup()
     if args.command == "uninstall":
@@ -313,7 +321,9 @@ def main(arguments: list[str] | None = None) -> int:
         if args.command == "all":
             if not is_address(args.url):
                 top.error("the address must start with http:// or https://")
-            return everything(args.url, args.show, args.note, None if args.plan else args.yes, args.pages)
+            return everything(
+                args.url, args.show, args.note, None if args.plan else args.yes, args.pages, args.checks
+            )
         if args.command == "run":
             if urlparse(args.url).scheme not in ("http", "https"):
                 top.error("the address must start with http:// or https://")

@@ -1,0 +1,62 @@
+[
+  {
+    "name": "login-good",
+    "url": "http://the-internet.herokuapp.com/login",
+    "scenario": "Log in with username tomsmith and password SuperSecretPassword! and check that 'You logged into a secure area!' is shown",
+    "expect": "passed"
+  },
+  {
+    "name": "login-bad",
+    "url": "http://the-internet.herokuapp.com/login",
+    "scenario": "Log in with username tomsmith and password wrong and check that 'Your password is invalid!' is shown",
+    "expect": "passed"
+  },
+  {
+    "name": "add-element",
+    "url": "http://the-internet.herokuapp.com/add_remove_elements/",
+    "scenario": "Click the 'Add Element' button and check that a 'Delete' button is shown",
+    "expect": "passed"
+  },
+  {
+    "name": "dropdown",
+    "url": "http://the-internet.herokuapp.com/dropdown",
+    "scenario": "Choose Option 2 in the dropdown list and check that 'Option 2' is shown",
+    "expect": "passed"
+  },
+  {
+    "name": "dynamic-loading",
+    "url": "http://the-internet.herokuapp.com/dynamic_loading/2",
+    "scenario": "Click Start, wait for loading to finish, and check that 'Hello World!' is shown",
+    "expect": "passed"
+  },
+  {
+    "name": "status-404",
+    "url": "http://the-internet.herokuapp.com/status_codes",
+    "scenario": "Click the link 404 and check that 'This page returned a 404 status code' is shown",
+    "expect": "passed"
+  },
+  {
+    "name": "redirect",
+    "url": "http://the-internet.herokuapp.com/redirector",
+    "scenario": "Click the link 'here' and check that 'Status Codes' is shown",
+    "expect": "passed"
+  },
+  {
+    "name": "wrong-heading",
+    "url": "http://the-internet.herokuapp.com/",
+    "scenario": "Check that the home page heading says 'Welcome to the-outernet'",
+    "expect": "failed"
+  },
+  {
+    "name": "wrong-login",
+    "url": "http://the-internet.herokuapp.com/login",
+    "scenario": "Log in with username tomsmith and password wrong and check that 'You logged into a secure area!' is shown",
+    "expect": "failed"
+  },
+  {
+    "name": "missing-button",
+    "url": "http://the-internet.herokuapp.com/add_remove_elements/",
+    "scenario": "Without clicking anything, check that a 'Delete' button is already shown",
+    "expect": "failed"
+  }
+]

@@ -10,6 +10,16 @@ on:
         description: Explore and plan, but run no checks
         type: boolean
         default: true
+      checks:
+        description: Most checks to run for each site (0 for all)
+        default: "0"
+      model:
+        description: Model that runs the checks
+        type: choice
+        options:
+          - claude-sonnet-5-5
+          - claude-haiku-5-5
+        default: claude-sonnet-5-5
 
 permissions:
   contents: read
@@ -41,10 +51,12 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           SITE: ${{ matrix.url }}
           PLAN_ONLY: ${{ inputs.plan_only }}
+          CHECKS: ${{ inputs.checks }}
+          MOTHLAMP_MODEL: ${{ inputs.model }}
         run: |
           mode=--yes
           if [ "$PLAN_ONLY" = "true" ]; then mode=--plan; fi
-          python scripts/cli.py all "$SITE" "$mode"
+          python scripts/cli.py all "$SITE" "$mode" --checks "$CHECKS"
 
       - name: Upload the reports
         if: ${{ !cancelled() }}

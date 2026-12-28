@@ -2,7 +2,9 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
+import agent
 import audit
+import score
 import watch
 from playwright.sync_api import Browser
 
@@ -95,3 +97,18 @@ def test_an_api_that_answers_badly_fails() -> None:
     assert audit.judge(api, 500, "", "") == "failed: HTTP 500"
     assert audit.judge(api, 200, "application/json", "<html>") == "failed: not valid JSON"
     assert audit.judge(api, 401, "", "") == "needs sign-in"
+
+
+def test_a_model_is_scored_against_the_known_answers() -> None:
+    expected = [{"name": "a", "expect": "passed"}, {"name": "b", "expect": "failed"}]
+    records = [{"name": "a", "verdict": "passed", "cost": 0.01, "seconds": 5}]
+
+    lines = score.score(expected, records)
+
+    assert lines[1].startswith("WRONG")
+    assert lines[-1] == "SCORE 1 of 2, cost $0.0100, 5s"
+
+
+def test_the_cheap_model_is_not_sent_the_fallback_option() -> None:
+    assert agent.fallback("claude-haiku-5-5") == {}
+    assert agent.fallback("claude-sonnet-5-5")["fallbacks"] == "default"

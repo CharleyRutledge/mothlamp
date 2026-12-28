@@ -23,8 +23,10 @@ flowchart LR
 |---|---|
 | `tests.yml` | Lints, runs the unit tests, builds the report, and comments |
 | `everything.yml` | Tests everything on a list of sites at once, or only plans it |
+| `compare.yml` | Runs ten checks with known answers on two models, to compare them |
 | `agent.yml` | Runs the agent on demand, or the scenario list daily |
 | `scenarios.json` | The scenarios the agent runs when none is given |
+| `score.py` | Scores a model against checks with known answers |
 | `usage.py` | Estimates the cost of each agent run and builds the history of all runs |
 | `agent_history.sh` | Loads and saves that history, and the latest recordings, on the `pr-reports` branch |
 | `alert.sh` | Opens or updates an issue when a daily run fails |

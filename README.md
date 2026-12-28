@@ -74,6 +74,8 @@ Type `everything` at the prompt, or run `mothlamp all <address>`. To give it a t
 4. It records console errors, failed requests and the API calls the site makes.
 5. It sends the site's own GET calls again to check they answer, and writes them to `test_api.py`.
 
+To spend less, add `--checks 10` to run only the most important, or `--model claude-haiku-5-5` for a cheaper model.
+
 The report lists what was not covered. It does not place orders, pay or delete, and it does not send POST or
 DELETE calls again.
 
@@ -123,6 +125,7 @@ pip-compile --generate-hashes --no-header --no-annotate --strip-extras -o requir
 |---|---|
 | Run the agent | Add the secret `ANTHROPIC_API_KEY`, then start the **Agent** workflow |
 | Test everything on several sites at once | Start the **Everything** workflow with a list of addresses |
+| Compare models on checks with known answers | Start the **Compare** workflow |
 | Run `scenarios.json` daily | Add the variable `RUN_SCENARIOS` with the value `true` |
 
 Each agent run is billed to your key.
