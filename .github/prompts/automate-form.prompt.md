@@ -2,7 +2,7 @@
 description: 'Generic form automation using Playwright MCP for Python testing'
 agent: agent
 tools: ['playwright']
-model: 'Claude Sonnet 5.5'
+model: 'Claude Haiku 5.5'
 ---
 
 # Generic Form Automation with Playwright MCP

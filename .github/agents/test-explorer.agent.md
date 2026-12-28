@@ -1,7 +1,7 @@
 ---
 description: 'Comprehensive website exploration mode using Playwright MCP tools for Python testing with pytest'
 tools: ['changes', 'codebase', 'editFiles', 'fetch', 'findTestFiles', 'openSimpleBrowser', 'problems', 'runCommands', 'runTasks', 'search', 'searchResults', 'terminalLastCommand', 'terminalSelection', 'testFailure', 'playwright']
-model: 'Claude Sonnet 5.5'
+model: 'Claude Haiku 5.5'
 ---
 
 # Test Explorer Mode for Python Playwright Testing
