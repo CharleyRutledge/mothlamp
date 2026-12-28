@@ -1,7 +1,7 @@
 ---
 description: 'Comprehensive Playwright test generation mode for Python and pytest'
 tools: ['changes', 'codebase', 'editFiles', 'fetch', 'findTestFiles', 'openSimpleBrowser', 'problems', 'runCommands', 'runTasks', 'runTests', 'search', 'searchResults', 'terminalLastCommand', 'terminalSelection', 'testFailure', 'playwright']
-model: 'Claude Sonnet 5.5'
+model: 'Claude Haiku 5.5'
 ---
 
 # Test Generator Mode for Python Playwright Testing
