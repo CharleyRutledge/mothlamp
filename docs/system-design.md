@@ -39,10 +39,11 @@ flowchart LR
 | `usage.py` | Estimates the cost of each agent run and builds the history of all runs |
 | `agent_history.sh` | Loads and saves that history, and the latest recordings, on the `pr-reports` branch |
 | `alert.sh` | Opens or updates an issue when a daily run fails |
-| `cli.py` | The `mothlamp` command: setup, live agent runs, history, and tests |
+| `cli.py` | The `mothlamp` command: setup, live agent runs, history, tests, and uninstall |
 | `mascot.py` | The still moth and lamp, and the small moth shown while the agent works |
 | `install.sh`, `install.ps1` | One-line install on macOS, Linux and Windows |
-| `install.yml` | Runs both installers on the three systems for every change |
+| `install.yml` | Runs both installers and uninstall on the three systems for every change |
+| `uninstall.py` | Removes an installed copy, and refuses to delete a cloned one |
 | `agent.py` | Lets Claude drive the browser, then writes a report and a replayable test |
 | `BUILD.bazel` | One test target for each test file, screen size, and browser |
 | `screens.bzl` | The screen sizes |
@@ -58,6 +59,7 @@ flowchart LR
 | `test_agent.py` | Tests the agent against a scripted stand-in for Claude |
 | `test_cli.py` | Tests the command line tool |
 | `test_mascot.py` | Tests the terminal moth |
+| `test_uninstall.py` | Tests what uninstall deletes and refuses to delete |
 | `test_report.py` | Tests flaky detection, slow pages, and visual comparison |
 | `lint.py` | Rejects comments, emojis, and components missing from this page |
 | `dependabot.yml` | Opens weekly update pull requests |

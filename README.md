@@ -40,7 +40,7 @@ Then run it from any folder:
 mothlamp
 ```
 
-Running the install line again updates it. From a clone of this repository, use `./mothlamp setup` and then
+Running the install line again updates it, and `mothlamp uninstall` removes it. From a clone of this repository, use `./mothlamp setup` and then
 `./mothlamp`.
 
 Mothlamp greets you with a moth beside an oil lamp, asks what to test, shows the browser working, and
@@ -58,6 +58,7 @@ set `MOTHLAMP_STILL` to `1` before you start.
 | `mothlamp scenarios` | Runs every scenario in `scenarios.json` |
 | `mothlamp history` | Time and cost of the runs on this computer |
 | `mothlamp tests -n 4` | Runs the browser tests |
+| `mothlamp uninstall` | Lists what it will delete, asks, then removes the installed copy |
 
 ## The agent
 

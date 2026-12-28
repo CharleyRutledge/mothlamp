@@ -15,7 +15,7 @@ main() {
     git clone --quiet "$repo" "$home"
   fi
   mkdir -p "$bin"
-  printf '#!/bin/sh\nMOTHLAMP_COMMAND=mothlamp exec python3 "%s/scripts/cli.py" "$@"\n' "$home" >"$bin/mothlamp"
+  printf '#!/bin/sh\nMOTHLAMP_COMMAND=mothlamp MOTHLAMP_LAUNCHER="$0" exec python3 "%s/scripts/cli.py" "$@"\n' "$home" >"$bin/mothlamp"
   chmod +x "$bin/mothlamp"
   MOTHLAMP_COMMAND=mothlamp python3 "$home/scripts/cli.py" setup
 

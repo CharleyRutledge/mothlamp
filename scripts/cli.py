@@ -149,6 +149,9 @@ def parser() -> argparse.ArgumentParser:
         command.add_argument("--show", action="store_true", help="watch the browser")
     commands.add_parser("history", help="time and cost of the runs on this computer")
     commands.add_parser("tests", help="run the browser tests; extra options go to pytest")
+    remove = commands.add_parser("uninstall", help="remove the installed copy")
+    remove.add_argument("--yes", action="store_true", help="do not ask first")
+    remove.add_argument("--browsers", action="store_true", help="also delete the Playwright browsers")
     return top
 
 
@@ -160,6 +163,10 @@ def main(arguments: list[str] | None = None) -> int:
         top.error(f"unrecognized arguments: {' '.join(rest)}")
     if args.command == "setup":
         return setup()
+    if args.command == "uninstall":
+        import uninstall
+
+        return uninstall.uninstall(ROOT, os.environ.get("MOTHLAMP_LAUNCHER", ""), args.browsers, args.yes)
     if VENV_PYTHON.exists() and Path(sys.prefix).resolve() != VENV.resolve():
         return subprocess.call([str(VENV_PYTHON), __file__, *arguments])
     try:
