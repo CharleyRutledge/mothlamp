@@ -1,0 +1,10 @@
+extends: default
+ignore: |
+  report/
+  bazel-*
+rules:
+  document-start: disable
+  line-length:
+    max: 130
+  truthy:
+    check-keys: false

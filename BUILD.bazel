@@ -1,0 +1,30 @@
+load("@pypi//:requirements.bzl", "requirement")
+load("@rules_python//python:defs.bzl", "py_test")
+
+[
+    py_test(
+        name = test.removeprefix("tests/").removesuffix(".py"),
+        srcs = [
+            "conftest.py",
+            "tests/bazel_runner.py",
+            "tests/conftest.py",
+            test,
+        ],
+        args = ["$(rootpath %s)" % test],
+        data = ["pytest.ini"],
+        main = "tests/bazel_runner.py",
+        tags = ["requires-network"],
+        deps = [
+            requirement(package)
+            for package in [
+                "lightpanda",
+                "playwright",
+                "pytest",
+                "pytest-base-url",
+                "pytest-playwright",
+                "pytest-xdist",
+            ]
+        ],
+    )
+    for test in glob(["tests/test_*.py"])
+]

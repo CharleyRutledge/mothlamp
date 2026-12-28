@@ -1,253 +1,120 @@
 # Automated Manual Testing
 
-A comprehensive automated testing project using Playwright with Python and pytest.
+[![Tests](https://github.com/CharleyRutledge/Automated-Manual-Testing-Agent/actions/workflows/tests.yml/badge.svg)](https://github.com/CharleyRutledge/Automated-Manual-Testing-Agent/actions/workflows/tests.yml)
 
-## 🚀 Project Overview
+Browser tests and AI testing prompts for the [Bellatrix demo shop](https://demos.bellatrix.solutions/),
+a public practice site. Built with Python, pytest, and Playwright.
 
-This project provides automated testing for any website
+## What is tested
 
-## 📁 Project Structure
+| Area | Checks | File |
+|---|---|---|
+| Shop | Product list, price sorting, search with and without matches | `tests/test_shop.py` |
+| Cart | Totals with VAT, removing an item, checkout summary | `tests/test_cart.py` |
+| Forms and navigation | Contact form validation, login form, main menu | `tests/test_forms_and_navigation.py` |
 
-```
-Manual Testing/
+The demo site is shared, so the tests never place an order, send the contact form, or submit a login.
 
-├── chatmodes/                     # AI assistant modes
-│   ├── test-generator.chatmode.md    # Test generation mode
-│   ├── test-explorer.chatmode.md     # Website exploration mode
-│   └── playwright-tester.chatmode.md # Playwright testing mode
-├── instructions/                   # Testing guidelines
-│   └── playwright.instructions.md # Playwright best practices
-├── prompts/                        # AI prompt templates
-│   └── improve-documentation.prompt.md # Documentation improvement
-├── conftest.py                    # Pytest configuration and fixtures
-├── pytest.ini                     # Pytest settings
-├── requirements.txt               # Python dependencies
-└── README.md                      # This file
-```
+### Known defect found
 
-## 🛠️ Prerequisites
+Clicking **Submit** on an empty contact form shows no error messages; the browser console logs
+`Failed to update token`. The test for this is marked `xfail`, so it is reported without failing the run.
 
-- **Python** 3.8 or higher
-- **pip** package manager
-- **Git** for version control
+## Pull request reports
 
-## 📦 Installation
+GitHub Actions lints and runs the tests with Bazel on every pull request and push to `main`, first in
+Chromium, then in [Lightpanda](https://github.com/lightpanda-io/browser), a lightweight headless browser.
 
-1. **Clone the repository**:
-    ```bash
-    git clone <repository-url>
-    cd "Manual Testing"
-    ```
+Each pull request gets a comment that shows the screenshots and links to one HTML page with:
 
-2. **Install Python dependencies**:
-    ```bash
-    pip install -r requirements.txt
-    ```
+- what changed, why, and what was tested (from the pull request description)
+- results from both browsers
+- a Chromium screenshot from each browser test, with the tests you changed first
+- every changed file and its diff
 
-3. **Install Playwright browsers**:
-    ```bash
-    playwright install
-    ```
+The workflow stores the screenshots on a separate `pr-reports` branch. Pull requests from forks get the
+HTML report only.
 
-## 🏃‍♂️ Running Tests
+The check fails if the description leaves out **What changed**, **Why**, or **What was tested**.
 
-### **Basic Test Execution**
+## Run it
+
+Needs Python 3.10 or newer.
+
 ```bash
-# Run all tests
-pytest tests/
-
-# Run specific test file
-pytest tests/test_shop.py
-
-# Run with verbose output
-pytest tests/ -v
-```
-
-### **Browser Modes**
-```bash
-# Run with headed browser (visible)
-pytest tests/ --headed
-
-# Run with headless browser (hidden) - default
-pytest tests/ --headless
-```
-
-### **Advanced Options**
-```bash
-# Run tests in parallel
-pytest tests/ -n auto
-
-# Run with retry on failure
-pytest tests/ --reruns 3
-
-# Run specific browser
-pytest tests/ --browser=firefox
-
-# Run with coverage
-pytest tests/ --cov=tests --cov-report=html
-```
-
-## 🔧 Configuration
-
-### **pytest.ini**
-Basic pytest configuration including test paths and default options.
-
-### **conftest.py**
-Custom fixtures and configuration including:
-- Browser launch arguments
-- Headless mode configuration
-- Custom test fixtures
-
-### **requirements.txt**
-Python package dependencies:
-- `pytest` - Testing framework
-- `pytest-playwright` - Playwright integration
-- `playwright` - Browser automation
-- `pytest-xdist` - Parallel execution
-- `pytest-rerunfailures` - Retry failed tests
-
-## 🎯 Test Organization
-
-### **Test Classes**
-Tests are organized in descriptive classes:
-- `TestBellatrixDemosShop` - Shop functionality
-- `TestBellatrixDemosContactForm` - Contact form testing
-- `TestBellatrixDemosPromotions` - Promotions and categories
-
-### **Test Methods**
-Each test method follows the pattern:
-```python
-def test_display_shop_homepage_with_all_products(self, page: Page) -> None:
-    """Test that the shop homepage displays all products correctly."""
-    # Test implementation
-```
-
-### **Fixtures**
-Common setup using pytest fixtures:
-```python
-@pytest.fixture(autouse=True)
-def setup(self, page: Page) -> None:
-    """Setup for each test."""
-    page.goto('https://demos.bellatrix.solutions/')
-```
-
-## ♿ Accessibility Testing
-
-The test suite includes comprehensive accessibility verification:
-- **ARIA landmarks**: Banner, main, navigation, contentinfo
-- **Form labels**: Proper labeling for all inputs
-- **Keyboard navigation**: Tab order and focus management
-- **Semantic HTML**: Proper heading hierarchy and roles
-
-## 🔍 AI Assistant Modes
-
-### **Test Generator Mode**
-- Generates comprehensive Playwright tests in Python
-- Uses systematic website exploration
-- Follows accessibility-first locator strategies
-- Creates maintainable test structures
-
-### **Test Explorer Mode**
-- Systematically explores websites using Playwright
-- Identifies user flows and interaction patterns
-- Documents page structure and functionality
-- Provides test planning recommendations
-
-### **Playwright Tester Mode**
-- Creates and maintains Python-based Playwright tests
-- Provides testing best practices and guidance
-- Helps with debugging and troubleshooting
-- Integrates with existing test suite
-
-## 📚 Documentation
-
-- **`tests/README.md`**: Comprehensive test documentation
-- **`instructions/playwright.instructions.md`**: Playwright best practices
-- **`chatmodes/*.chatmode.md`**: AI assistant mode definitions
-
-## 🐛 Troubleshooting
-
-### **Common Issues**
-
-1. **Browser not installed**:
-    ```bash
-    playwright install
-    ```
-
-2. **Tests timing out**:
-    - Check internet connection
-    - Verify website accessibility
-    - Increase timeout if needed
-
-3. **Python path issues**:
-    - Ensure you're in the project root directory
-    - Check that `tests/` directory exists
-    - Verify pytest is installed: `pip show pytest`
-
-### **Debug Mode**
-```bash
-pytest tests/ --pdb
-```
-
-## 📈 Continuous Integration
-
-Tests are designed for CI/CD environments:
-- **Parallel execution** with pytest-xdist
-- **Retry logic** with pytest-rerunfailures
-- **Artifact capture** (screenshots, videos, traces)
-- **Proper exit codes** for CI integration
-
-### **CI Example**
-```yaml
-# GitHub Actions example
-- name: Run Tests
-  run: |
-    pip install -r requirements.txt
-    playwright install
-    pytest tests/ --headless
-```
-
-## 🤝 Contributing
-
-When contributing to the test suite:
-
-1. **Follow existing patterns** and structure
-2. **Test locally** before submitting
-3. **Maintain accessibility focus**
-4. **Update documentation** as needed
-5. **Ensure all tests pass** consistently
-
-### **Development Workflow**
-```bash
-# 1. Install dependencies
+git clone https://github.com/CharleyRutledge/Automated-Manual-Testing-Agent.git
+cd Automated-Manual-Testing-Agent
+python -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-
-# 2. Install browsers
-playwright install
-
-# 3. Run tests locally
-pytest tests/ -v
-
-# 4. Run specific test during development
-pytest tests/test_shop.py -v -s
-
-# 5. Run with headed mode for debugging
-pytest tests/test_shop.py --headed
+playwright install chromium
+pytest
 ```
 
-## 📚 Resources
+Useful options:
 
-- [Playwright Python Documentation](https://playwright.dev/python/)
-- [Pytest Documentation](https://docs.pytest.org/)
-- [Pytest-Playwright Documentation](https://pytest-playwright.readthedocs.io/)
-- [Accessibility Testing Guide](https://playwright.dev/docs/accessibility-testing)
-- [Best Practices](https://playwright.dev/docs/best-practices)
-- [Python Testing with Pytest](https://pytest.org/en/stable/)
+```bash
+pytest --headed
+pytest -n 4
+pytest tests/test_cart.py
+```
 
-## 📄 License
+To run on Lightpanda (Linux or macOS):
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+```bash
+LIGHTPANDA=1 pytest --screenshot off --video off --tracing off
+```
 
----
+Lightpanda does not render CSS or images, so screenshots in the report come from Chromium.
 
-**Note**: These tests are designed for the Bellatrix Demos website and may need updates if the website structure changes significantly. Always test locally before running in CI/CD environments.
+## Run with Bazel
+
+Install [Bazelisk](https://github.com/bazelbuild/bazelisk) and the browser (`playwright install chromium`), then:
+
+```bash
+bazelisk test //...
+LIGHTPANDA=1 bazelisk test //...
+```
+
+Bazel caches passing results and reruns a test only when its files or dependencies change. A cached pass
+does not show how the live site behaves now; the pull request report labels such results `cached`. To force
+every test to run, add `--nocache_test_results`.
+
+A daily run on `main`, and any run started by hand, ignores cached results, so a broken shop shows up
+within about a day.
+
+## Lint
+
+```bash
+ruff check .
+ruff format --check .
+yamllint --strict .
+python scripts/lint.py
+```
+
+The last command rejects comments, docstrings, and emojis, and any script or workflow that is missing from
+the [system design](docs/system-design.md).
+
+## Updating versions
+
+Dependabot opens weekly pull requests for Python packages, Bazel modules, and GitHub Actions. To change the
+Python packages yourself, edit `requirements.in` and run:
+
+```bash
+pip install pip-tools
+pip-compile --generate-hashes --no-header --no-annotate --strip-extras -o requirements.txt requirements.in
+```
+
+When a test fails, its screenshot, video, and trace are saved in `test-results/`. Open a trace with
+`playwright show-trace test-results/<folder>/trace.zip`.
+
+## AI-assisted manual testing
+
+`.github/` holds custom agents, prompts, and guidelines for GitHub Copilot in VS Code, used with the
+[Playwright MCP server](https://github.com/microsoft/playwright-mcp):
+
+| Folder | Contents |
+|---|---|
+| `.github/agents/` | Explore a site; generate tests from what was found |
+| `.github/prompts/` | Write a test plan, test manually and report, automate a form |
+| `.github/instructions/` | The conventions generated tests should follow |

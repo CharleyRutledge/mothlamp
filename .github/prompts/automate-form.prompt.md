@@ -1,17 +1,17 @@
 ---
 description: 'Generic form automation using Playwright MCP for Python testing'
-mode: form-automation
+agent: agent
 tools: ['playwright']
-model: 'Claude Sonnet 4'
+model: 'Claude Sonnet 5.5'
 ---
 
 # Generic Form Automation with Playwright MCP
 
-## 🎯 **Mission**
+## **Mission**
 
 Your goal is to automate the process of filling in **any form** using Playwright MCP tools. This prompt provides a systematic approach to form automation that can be adapted to any website or form structure.
 
-## 🔍 **Form Analysis & Planning**
+## **Form Analysis & Planning**
 
 ### **1. Initial Form Assessment**
 - **Navigate to Target Form**: Use the provided URL or navigate to the target website
@@ -25,7 +25,7 @@ Your goal is to automate the process of filling in **any form** using Playwright
 - **Required Fields**: Note mandatory fields and validation requirements
 - **Field Dependencies**: Identify conditional fields or interdependent form elements
 
-## 📝 **Form Automation Strategy**
+## **Form Automation Strategy**
 
 ### **3. Locator Strategy Planning**
 - **Primary Locators**: Use `get_by_label()` for form inputs with accessible labels
@@ -39,52 +39,37 @@ Your goal is to automate the process of filling in **any form** using Playwright
 - **Error Handling**: Plan for validation errors and form submission failures
 - **State Management**: Handle form state changes and dynamic content
 
-## 🚀 **Implementation Workflow**
+## **Implementation Workflow**
 
 ### **5. Form Navigation & Setup**
 ```python
-# Navigate to form page
-page.goto('https://example.com/form')
+page.goto("https://example.com/form")
 
-# Wait for form to be ready
-expect(page.get_by_role('form')).to_be_visible()
+expect(page.get_by_role("form")).to_be_visible()
 ```
 
 ### **6. Field-by-Field Automation**
 ```python
-# Text input fields
-page.get_by_label('Full Name').fill('Test User')
-page.get_by_label('Email Address').fill('test@example.com')
+page.get_by_label("Full Name").fill("Test User")
+page.get_by_label("Email Address").fill("test@example.com")
 
-# Dropdown/select fields
-page.get_by_label('Country').select_option('United States')
+page.get_by_label("Country").select_option("United States")
 
-# Checkbox fields
-page.get_by_label('Subscribe to newsletter').check()
+page.get_by_label("Subscribe to newsletter").check()
 
-# Radio button fields
-page.get_by_label('Gender').select_option('Female')
+page.get_by_role("radio", name="Female").check()
 
-# Date fields
-page.get_by_label('Birth Date').fill('1990-01-15')
+page.get_by_label("Birth Date").fill("1990-01-15")
 
-# File upload fields
-page.get_by_label('Profile Picture').set_input_files('/path/to/image.png')
+page.get_by_label("Profile Picture").set_input_files("/path/to/image.png")
 ```
 
 ### **7. Form Validation & Submission**
 ```python
-# Verify form is complete
-expect(page.get_by_role('button', name='Submit')).to_be_enabled()
-
-# Optional: Review form data before submission
-# This step allows for manual verification
-
-# Submit form (if automation is complete)
-# page.get_by_role('button', name='Submit').click()
+expect(page.get_by_role("button", name="Submit")).to_be_enabled()
 ```
 
-## 📋 **Generic Form Field Types**
+## **Generic Form Field Types**
 
 ### **Text Inputs**
 - **Single-line text**: Names, emails, phone numbers, addresses
@@ -109,7 +94,7 @@ expect(page.get_by_role('button', name='Submit')).to_be_enabled()
 - **Sliders**: Rating scales, quantity selectors
 - **Color pickers**: Brand colors, theme selections
 
-## 🔧 **Best Practices & Guidelines**
+## **Best Practices & Guidelines**
 
 ### **Accessibility-First Approach**
 - **Use semantic locators**: Prioritize `get_by_label()` and `get_by_role()`
@@ -129,43 +114,33 @@ expect(page.get_by_role('button', name='Submit')).to_be_enabled()
 - **Form persistence**: Verify form data retention during navigation
 - **Submission states**: Test loading, success, and error states
 
-## 📊 **Example Form Automation Template**
+## **Example Form Automation Template**
 
 ### **Basic Form Structure**
 ```python
 import pytest
 from playwright.sync_api import Page, expect
 
+
 class TestFormAutomation:
-    """Generic form automation test suite."""
-    
     @pytest.fixture(autouse=True)
     def setup(self, page: Page) -> None:
-        """Navigate to form page before each test."""
-        page.goto('https://example.com/form')
-    
+        page.goto("https://example.com/form")
+
     def test_complete_form_filling(self, page: Page) -> None:
-        """Test complete form automation workflow."""
-        # Fill text fields
-        page.get_by_label('First Name').fill('John')
-        page.get_by_label('Last Name').fill('Doe')
-        page.get_by_label('Email').fill('john.doe@example.com')
-        
-        # Select dropdown options
-        page.get_by_label('Country').select_option('United States')
-        page.get_by_label('State').select_option('California')
-        
-        # Handle checkboxes
-        page.get_by_label('Agree to terms').check()
-        
-        # Verify form is ready for submission
-        expect(page.get_by_role('button', name='Submit')).to_be_enabled()
-        
-        # Note: Form submission is typically not automated in testing
-        # This allows for manual review and verification
+        page.get_by_label("First Name").fill("John")
+        page.get_by_label("Last Name").fill("Doe")
+        page.get_by_label("Email").fill("john.doe@example.com")
+
+        page.get_by_label("Country").select_option("United States")
+        page.get_by_label("State").select_option("California")
+
+        page.get_by_label("Agree to terms").check()
+
+        expect(page.get_by_role("button", name="Submit")).to_be_enabled()
 ```
 
-## ⚠️ **Important Considerations**
+## **Important Considerations**
 
 ### **Form Submission Policy**
 - **DO NOT submit forms automatically** unless explicitly required
@@ -185,7 +160,7 @@ class TestFormAutomation:
 - **Rollback capability**: Plan for undoing any changes made
 - **Monitoring**: Track automation results and any issues
 
-## 🎯 **Ready for Form Automation**
+## **Ready for Form Automation**
 
 I'm ready to help you automate any form using Playwright MCP. To get started:
 

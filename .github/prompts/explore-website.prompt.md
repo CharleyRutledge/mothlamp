@@ -1,8 +1,8 @@
 ---
-mode: test-explorer
+agent: test-explorer
 description: 'Systematic website exploration using Playwright MCP for test planning'
 tools: ['changes', 'codebase', 'editFiles', 'fetch', 'findTestFiles', 'openSimpleBrowser', 'problems', 'runCommands', 'runTasks', 'runTests', 'search', 'searchResults', 'terminalLastCommand', 'terminalSelection', 'testFailure', 'playwright']
-model: 'Claude Sonnet 4'
+model: 'Claude Sonnet 5.5'
 ---
 
 # Website Exploration for Test Planning

@@ -1,0 +1,8 @@
+lightpanda
+playwright
+pytest
+pytest-base-url
+pytest-playwright
+pytest-xdist
+ruff
+yamllint

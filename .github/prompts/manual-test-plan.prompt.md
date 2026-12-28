@@ -1,13 +1,13 @@
 ---
-mode: agent
+agent: agent
 description: 'Create comprehensive test plans for web applications'
 tools: ['changes', 'codebase', 'editFiles', 'fetch', 'findTestFiles', 'problems', 'runCommands', 'runTasks', 'runTests', 'search', 'searchResults', 'terminalLastCommand', 'terminalSelection', 'testFailure', 'playwright']
-model: 'Claude Sonnet 4'
+model: 'Claude Sonnet 5.5'
 ---
 
 # Test Plan Creation Instructions
 
-As the user for a test report or manual testing findings.
+Ask the user for a test report or manual testing findings.
 
 ## Objective
 Create a comprehensive test plan based on existing test reports or manual testing findings. The test plan should be systematic, prioritized, and executable.
@@ -66,7 +66,7 @@ Define measurable criteria:
 When executing test plans, ensure the final test report includes:
 
 #### Failed Test Documentation
-For any failed tests, include a dedicated **"⚠️ Needs to be Addressed"** section with:
+For any failed tests, include a dedicated **"Needs to be Addressed"** section with:
 - **Failed Test Case Identification**: Clearly identify which specific test case failed
 - **Issue Description**: Detailed description of what went wrong
 - **Test Steps that Failed**: Step-by-step breakdown of the failure
@@ -103,7 +103,6 @@ Create a comprehensive document that includes:
 4. **Consider Accessibility**: Include WCAG compliance testing
 5. **Document Everything**: Clear prerequisites, steps, and expected outcomes
 6. **Prioritize Ruthlessly**: Focus on business-critical functionality first
-
 
 ## Deliverables
 

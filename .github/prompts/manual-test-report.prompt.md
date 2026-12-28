@@ -1,8 +1,8 @@
 ---
-mode: agent
+agent: agent
 description: 'Manually test a site and create a report'
 tools: ['changes', 'codebase', 'editFiles', 'fetch', 'findTestFiles', 'problems', 'runCommands', 'runTasks', 'runTests', 'search', 'searchResults', 'terminalLastCommand', 'terminalSelection', 'testFailure', 'playwright']
-model: 'Claude Sonnet 4'
+model: 'Claude Sonnet 5.5'
 ---
 
 # Manual Testing Instructions
