@@ -206,7 +206,7 @@ and their logs and reports. The Agent workflow also saves its history on the `pr
 ## Releasing
 
 1. Change the number in `VERSION` and merge it.
-2. When Tests and Install are green on `main`, start the **Release** workflow.
+2. Start the **Release** workflow. It refuses if Tests and Install have not passed for exactly that code.
 
 People get a change only when it is released. Until the first release, they get `main`.
 
