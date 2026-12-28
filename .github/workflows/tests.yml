@@ -12,6 +12,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  issues: write
 
 concurrency:
   group: tests-${{ github.event_name }}-${{ github.ref }}
@@ -23,14 +24,14 @@ env:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - run: echo "STARTED=$(date +%s)" >> "$GITHUB_ENV"
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
@@ -43,7 +44,7 @@ jobs:
           yamllint --strict .
           python scripts/lint.py
 
-      - uses: actions/cache@v5
+      - uses: actions/cache@v6
         if: ${{ !cancelled() }}
         with:
           path: |
@@ -52,7 +53,7 @@ jobs:
           key: bazel-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: bazel-${{ runner.os }}-
 
-      - uses: actions/cache/restore@v5
+      - uses: actions/cache/restore@v6
         with:
           path: report/state
           key: report-state-${{ github.run_id }}-${{ github.run_attempt }}
@@ -60,9 +61,9 @@ jobs:
 
       - name: Install the browser
         if: ${{ !cancelled() }}
-        run: playwright install --with-deps chromium
+        run: playwright install --with-deps chromium firefox webkit
 
-      - name: Test on Chromium
+      - name: Test on Chromium, Firefox, and WebKit
         if: ${{ !cancelled() }}
         run: |
           status=0
@@ -71,6 +72,10 @@ jobs:
             --disk_cache="$HOME/.cache/bazel-disk" || status=$?
           mkdir -p report/chromium
           cp -rL bazel-testlogs/. report/chromium/
+          for browser in firefox webkit; do
+            mkdir -p "report/$browser"
+            mv report/chromium/*_"$browser" "report/$browser/"
+          done
           exit $status
 
       - name: Test on Lightpanda
@@ -135,7 +140,7 @@ jobs:
           done
           exit 1
 
-      - uses: actions/cache/save@v5
+      - uses: actions/cache/save@v6
         if: ${{ !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
         with:
           path: report/state
@@ -157,7 +162,7 @@ jobs:
           path: report/pr-report.html
           archive: false
 
-      - name: Upload failure traces and videos
+      - name: Upload failure traces
         if: ${{ failure() }}
         uses: actions/upload-artifact@v7
         with:
@@ -188,6 +193,13 @@ jobs:
           else
             gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@report/comment.md --silent
           fi
+
+      - name: Report a failed daily run
+        if: ${{ failure() && github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash scripts/alert.sh "The daily test run failed" "$RUN_URL"
 
   publish:
     needs: test

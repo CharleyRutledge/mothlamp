@@ -1,6 +1,9 @@
+from pathlib import Path
 from types import SimpleNamespace
 
 import agent
+import pytest
+import usage
 from playwright.sync_api import Page
 
 SITE = "https://shop.test/"
@@ -64,3 +67,32 @@ def test_the_agent_cannot_leave_the_site(page: Page) -> None:
     assert outcome.steps[0].ok is False
     assert "elsewhere.test" not in page.url
     assert outcome.verdict == "failed"
+
+
+def test_each_run_is_recorded_with_its_cost_and_what_it_looked_for(page: Page, tmp_path: Path) -> None:
+    serve(page)
+    claude = ScriptedClaude(
+        ("check_text", {"text": "Shop | home"}),
+        ("finish", {"passed": False, "summary": "Not there."}),
+    )
+    outcome = agent.run_agent(claude, page, SITE, "Find the heading")
+    outcome.seconds = 30.0
+    item = {"name": "heading", "url": SITE, "scenario": "Find the heading"}
+    history = tmp_path / "history.jsonl"
+
+    agent.save_history(history, agent.record(item, outcome))
+    agent.save_history(history, agent.record(item, outcome))
+
+    records = usage.load(history)
+    assert len(records) == 2
+    assert records[0]["pages"] == [SITE]
+    assert records[0]["checks"] == [{"text": "Shop | home", "found": False}]
+    summary = history.with_suffix(".md").read_text()
+    assert "Runs: 2" in summary
+    assert "Shop &#124; home (not found)" in summary
+
+
+def test_cost_is_worked_out_from_tokens() -> None:
+    tokens = {"input": 1_000_000, "output": 100_000, "cache_write": 0, "cache_read": 1_000_000}
+    assert usage.cost("claude-sonnet-5-5", tokens) == pytest.approx(3.1)
+    assert usage.cost("some-other-model", tokens) is None

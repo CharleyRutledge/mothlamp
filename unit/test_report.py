@@ -27,6 +27,19 @@ def test_history_keeps_a_limited_number_of_runs() -> None:
     assert len(runs) == history.KEPT_RUNS
 
 
+def timed(seconds: float) -> dict:
+    return {"Chromium": [{"test": "t", "screen": "phone", "outcome": "passed", "load_seconds": seconds}]}
+
+
+def test_a_much_slower_page_is_reported_once_there_is_enough_history() -> None:
+    runs: list[dict] = []
+    for number in range(history.SAMPLES_NEEDED):
+        assert history.slow(runs, timed(9.0)) == []
+        runs = history.add_run(runs, timed(1.0), str(number))
+    assert history.slow(runs, timed(2.5)) == []
+    assert history.slow(runs, timed(4.0)) == [("Chromium | phone | t", 4.0, 1.0)]
+
+
 def picture(path: Path, colour: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     Image.new("RGB", (40, 40), colour).save(path, quality=90)

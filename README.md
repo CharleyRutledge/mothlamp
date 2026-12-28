@@ -2,14 +2,23 @@
 
 [![Tests](https://github.com/CharleyRutledge/Automated-Manual-Testing-Agent/actions/workflows/tests.yml/badge.svg)](https://github.com/CharleyRutledge/Automated-Manual-Testing-Agent/actions/workflows/tests.yml)
 
-A testing agent, browser tests, and AI testing prompts for the [Bellatrix demo shop](https://demos.bellatrix.solutions/),
-a public practice site. Built with Python, pytest, and Playwright.
+Manual testing is slow and hard to show. This project has an agent that tests a website from a plain-English
+scenario, and a test suite that shows on every pull request what was checked and how the pages looked.
+
+- **Agent:** Claude drives a browser, verifies the result, and saves its steps as a normal test
+- **Coverage:** three browser engines and eight screen sizes, with visual, accessibility, speed, and flakiness checks
+- **Evidence:** one HTML report per pull request, with screenshots
+
+It tests the [Bellatrix demo shop](https://demos.bellatrix.solutions/), a public practice site, and is built with
+Python, pytest, Playwright, and Bazel.
+
+![The test report](docs/images/report.png)
 
 ## The agent
 
 Give it a website and a scenario in plain English. Claude drives the browser, checks what the scenario
-expects, and writes `report/agent/report.html` with a screenshot of every step, plus a
-`test_scenario.py` that replays the steps without Claude.
+expects, and writes `report/agent/report.html` with a screenshot of every step, a `recording.gif` of the run,
+and a `test_scenario.py` that replays the steps without Claude.
 
 ```bash
 ant auth login
@@ -22,8 +31,18 @@ Instead of signing in, you can set `ANTHROPIC_API_KEY`. The `ant` command comes 
 To run it on GitHub, add a repository secret named `ANTHROPIC_API_KEY`, then start the **Agent** workflow
 from the Actions tab. Each run is billed to that key.
 
+Leave both inputs empty, or run `python scripts/agent.py`, to run every scenario in `scenarios.json`. To run
+them daily on GitHub, add a repository variable named `RUN_SCENARIOS` with the value `true`.
+
 The agent cannot open pages outside the site you give it, and a pass is only accepted if it verified
 something on the page. Give it only sites you are allowed to test.
+
+### Time and cost
+
+Every run records how long it took, the pages it looked at, what it looked for, and an estimated cost from the
+tokens used. Each run's report shows its own figures, and `history.html` shows all runs with totals by month.
+Runs on GitHub are kept in [agent/history.md on the `pr-reports` branch](../../blob/pr-reports/agent/history.md).
+The cost is worked out from list prices; the Claude Console shows what you are billed.
 
 ## What is tested
 
@@ -42,22 +61,24 @@ Clicking **Submit** on an empty contact form shows no error messages; the browse
 
 ## Screen sizes
 
-Every browser test runs in Chromium at eight sizes, listed in `screens.bzl`: small phone, phone, phone
-landscape, tablet, tablet landscape, laptop, desktop, and large desktop. To run one size yourself:
+Every browser test runs in Chromium, Firefox, and WebKit (the engine of Safari) at eight sizes, listed in
+`screens.bzl`: small phone, phone, phone landscape, tablet, tablet landscape, laptop, desktop, and large desktop.
+To run one size in one browser:
 
 ```bash
-pytest --screen phone=390x844
+pytest --screen phone=390x844 --browser webkit
 ```
 
 ## Pull request reports
 
 GitHub Actions lints and runs the tests with Bazel on every pull request and push to `main`, first in
-Chromium, then in [Lightpanda](https://github.com/lightpanda-io/browser), a lightweight headless browser.
+Chromium, Firefox, and WebKit, then in [Lightpanda](https://github.com/lightpanda-io/browser), a lightweight headless browser.
 
 Each pull request gets a comment that shows the screenshots and links to one HTML page with:
 
 - what changed, why, and what was tested (from the pull request description)
-- results from both browsers, for each screen size
+- results from every browser, for each screen size
+- slow pages: over twice the usual load time, and at least two seconds more; these fail the run
 - visual comparison: before, after, and highlighted differences from the last run on `main`
 - accessibility problems found by [axe-core](https://github.com/dequelabs/axe-core)
 - flaky tests: ones that both passed and failed in the last 30 runs on `main`
@@ -71,6 +92,8 @@ The workflow stores the comment's images on a separate `pr-reports` branch. Pull
 HTML report only.
 
 The check fails if the description leaves out **What changed**, **Why**, or **What was tested**.
+
+If the daily run fails, the workflow opens an issue, or comments on the one already open.
 
 ## Public report
 
@@ -90,7 +113,7 @@ cd Automated-Manual-Testing-Agent
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-playwright install chromium
+playwright install chromium firefox webkit
 pytest
 ```
 
@@ -105,14 +128,14 @@ pytest tests/test_cart.py
 To run on Lightpanda (Linux or macOS):
 
 ```bash
-LIGHTPANDA=1 pytest --screenshot off --video off --tracing off
+LIGHTPANDA=1 pytest --screenshot off --tracing off
 ```
 
 Lightpanda does not render CSS or images, so screenshots in the report come from Chromium.
 
 ## Run with Bazel
 
-Install [Bazelisk](https://github.com/bazelbuild/bazelisk) and the browser (`playwright install chromium`), then:
+Install [Bazelisk](https://github.com/bazelbuild/bazelisk) and the browsers (`playwright install chromium firefox webkit`), then:
 
 ```bash
 bazelisk test //...
@@ -148,7 +171,7 @@ pip install pip-tools
 pip-compile --generate-hashes --no-header --no-annotate --strip-extras -o requirements.txt requirements.in
 ```
 
-When a test fails, its screenshot, video, and trace are saved in `test-results/`. Open a trace with
+When a test fails, its screenshot and trace are saved in `test-results/`. Open a trace with
 `playwright show-trace test-results/<folder>/trace.zip`.
 
 ## AI-assisted manual testing

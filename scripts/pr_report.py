@@ -14,6 +14,7 @@ import history
 import visual
 
 REQUIRED = ["What changed", "Why", "What was tested"]
+BROWSERS = ("Chromium", "Firefox", "WebKit", "Lightpanda")
 OVERVIEW_TEST = "lists-every-product"
 SHOWN_CHANGES = 4
 
@@ -115,17 +116,25 @@ def image(path: Path) -> str:
     return f"<img loading=lazy src='data:image/jpeg;base64,{data}'>"
 
 
-def findings_html(runs: dict, problems: list, unstable: list, moved: list, new: list, folder: Path) -> list:
+def findings_html(
+    runs: dict, problems: list, unstable: list, slower: list, moved: list, new: list, folder: Path
+) -> list:
+    engines = [name for name in BROWSERS if name != "Lightpanda"]
     chromium = runs["Chromium"]
     out = ["<h2>Screen sizes</h2>"]
+    rows = []
+    for screen in screens(chromium):
+        cells = [totals([r for r in runs[e] if r.get("screen", "unknown") == screen]) for e in engines]
+        rows.append([screen, *cells])
+    out.append(table(["Screen", *engines], rows))
     out.append(
-        table(
-            ["Screen", "Chromium"],
-            [
-                [s, totals([r for r in chromium if r.get("screen", "unknown") == s])]
-                for s in screens(chromium)
-            ],
-        )
+        "<h2>Slow pages</h2><p>Pages that took over twice as long to load as usual, and at least "
+        "two seconds more.</p>"
+    )
+    out.append(
+        table(["Test", "Now", "Usual"], [[n, f"{now:.1f}s", f"{usual:.1f}s"] for n, now, usual in slower])
+        if slower
+        else "<p>None.</p>"
     )
     out.append("<h2>Flaky tests</h2><p>Tests that both passed and failed in recent runs on main.</p>")
     out.append(
@@ -233,10 +242,10 @@ def main() -> int:
     missing = [name for name in REQUIRED if pull and not described.get(name.lower())]
 
     runs = {}
-    for name in ("Chromium", "Lightpanda"):
+    for name in BROWSERS:
         runs[name] = load_results(folder / name.lower())
     runs["Unit"] = [r for r in runs["Chromium"] if r["test"].startswith("unit/")]
-    for name in ("Chromium", "Lightpanda"):
+    for name in BROWSERS:
         runs[name] = [r for r in runs[name] if not r["test"].startswith("unit/")]
     for results in runs.values():
         for result in results:
@@ -245,6 +254,7 @@ def main() -> int:
     past = history.load(folder / "state" / "history.json")
     now = history.add_run(past, runs, datetime.now(UTC).isoformat(timespec="seconds"))
     unstable = history.flaky(now)
+    slower = history.slow(past, runs)
     visual.save(runs["Chromium"], folder / "shots")
     moved, new = visual.compare(folder / "shots", folder / "state" / "screens", folder / "diffs")
     if (folder / "state" / "screens").exists():
@@ -264,7 +274,7 @@ def main() -> int:
         body = f"<pre>{html.escape(text)}</pre>" if text else f"<p class='failed'>{empty}</p>"
         described_html.append(f"<h2>{name}</h2>{body}")
 
-    findings = findings_html(runs, problems, unstable, moved, new, folder)
+    findings = findings_html(runs, problems, unstable, slower, moved, new, folder)
     results_html = [
         "<h2>Test results</h2><p>A cached result comes from an earlier run with the same files. "
         "It does not show how the site behaves now.</p>"
@@ -307,6 +317,7 @@ def main() -> int:
         f"- **Accessibility:** {len(problems)} kinds of problem"
         + (f" ({', '.join(f'{rule} ({impact})' for rule, impact, _, _ in problems)})" if problems else ""),
         f"- **Flaky tests:** {len(unstable)}",
+        f"- **Slow pages:** {len(slower)}",
     ]
     for name in REQUIRED:
         summary += ["", f"### {name}", described.get(name.lower()) or "_Not filled in._"]
@@ -321,6 +332,9 @@ def main() -> int:
 
     if missing:
         print(f"Pull request description is missing: {', '.join(missing)}", file=sys.stderr)
+        return 1
+    if slower:
+        print(f"{len(slower)} pages loaded much slower than usual.", file=sys.stderr)
         return 1
     return 0
 

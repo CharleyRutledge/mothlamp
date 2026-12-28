@@ -2,8 +2,8 @@
 
 ## Summary
 
-Browser tests run against the public Bellatrix demo shop, in Chromium at eight screen sizes and in
-Lightpanda. Bazel runs them, and each pull request gets one HTML report of what changed and what was
+Browser tests run against the public Bellatrix demo shop, in Chromium, Firefox, and WebKit at eight
+screen sizes, and in Lightpanda. Bazel runs them, and each pull request gets one HTML report of what changed and what was
 tested. A separate agent tests any site from a plain-English scenario.
 
 ## Components
@@ -14,6 +14,10 @@ flowchart LR
     CI --> Lint[Lint: ruff, yamllint, lint.py]
     CI --> Bazel[Bazel test targets]
     Bazel --> Chromium
+    Bazel --> Firefox
+    Bazel --> WebKit
+    Firefox --> Site
+    WebKit --> Site
     Bazel --> Lightpanda
     Chromium --> Site[Demo shop]
     Lightpanda --> Site
@@ -29,10 +33,14 @@ flowchart LR
 
 | Component | Purpose |
 |---|---|
-| `tests.yml` | Lints, tests both browsers, builds the report, comments, and optionally publishes |
-| `agent.yml` | Runs the agent on demand with a URL and a scenario |
+| `tests.yml` | Lints, tests every browser, builds the report, comments, and optionally publishes |
+| `agent.yml` | Runs the agent on demand, or the scenario list daily |
+| `scenarios.json` | The scenarios the agent runs when none is given |
+| `usage.py` | Estimates the cost of each agent run and builds the history of all runs |
+| `agent_history.sh` | Loads and saves that history on the `pr-reports` branch |
+| `alert.sh` | Opens or updates an issue when a daily run fails |
 | `agent.py` | Lets Claude drive the browser, then writes a report and a replayable test |
-| `BUILD.bazel` | One test target for each test file and screen size |
+| `BUILD.bazel` | One test target for each test file, screen size, and browser |
 | `screens.bzl` | The screen sizes |
 | `bazel_runner.py` | Starts pytest inside Bazel and chooses where results are written |
 | `conftest.py` | Sets the screen size, switches to Lightpanda, and records results, screenshots, and accessibility |
@@ -41,10 +49,10 @@ flowchart LR
 | `test_cart.py` | Totals, removing an item, and checkout summary |
 | `test_forms_and_navigation.py` | Contact form, login form, and main menu |
 | `pr_report.py` | Turns results, the diff, and the description into one HTML page |
-| `history.py` | Keeps recent results and finds flaky tests |
+| `history.py` | Keeps recent results and finds flaky tests and slow pages |
 | `visual.py` | Compares screenshots with the last run on `main` |
 | `test_agent.py` | Tests the agent against a scripted stand-in for Claude |
-| `test_report.py` | Tests flaky detection and visual comparison |
+| `test_report.py` | Tests flaky detection, slow pages, and visual comparison |
 | `lint.py` | Rejects comments, emojis, and components missing from this page |
 | `dependabot.yml` | Opens weekly update pull requests |
 
@@ -58,7 +66,7 @@ sequenceDiagram
     participant Shop as Demo shop
     Dev->>CI: Open or update a pull request
     CI->>CI: Lint
-    CI->>B: Run tests in Chromium, then Lightpanda
+    CI->>B: Run tests in three browsers, then Lightpanda
     B->>Shop: Drive the pages
     B-->>CI: Results and screenshots
     CI-->>Dev: Check result, comment, and HTML report
@@ -87,10 +95,13 @@ sequenceDiagram
 |---|---|---|
 | Passing test results are cached | Unchanged tests are not rerun | A change on the shop is missed until the daily uncached run |
 | The agent runs its own loop | The browser runs beside the tests, on the same machine | This project maintains the loop |
+| Agent history lives on the `pr-reports` branch | It must outlive the Actions cache to show cost over time | The agent workflow can write to the repository |
 | The agent acts by role and label | Its steps can be saved as ordinary tests | Unlabelled controls are hard to reach |
-| Every size runs every test | Layout bugs show up, as the hidden phone menu did | Eight times the page visits |
+| Every size and browser runs every test | Layout and engine bugs show up, as the hidden phone menu did | Twenty-four times the page visits to a shared site |
+| Failed tests are not retried | Retries would hide flaky tests | A slow moment on the shop fails the check |
 | History and baselines live in the Actions cache | The repository does not grow with every run | They are lost if unused for a week |
-| Two browsers | Chromium for fidelity and screenshots, Lightpanda as a light second engine | Tests run twice |
+| Screenshots come from Chromium | One set keeps the report readable | Visual differences in other engines are not shown |
+| Slow pages are judged against their own history | Each page has its own normal load time | Needs five earlier runs |
 | Screenshots live on the `pr-reports` branch | A comment can only show images that have an address | The repository grows, and the workflow can write to it |
 | Versions are locked with hashes | Runs are repeatable | Updates arrive as pull requests |
 | Nothing is submitted to the shop | It is a shared site | Order and message delivery are untested |

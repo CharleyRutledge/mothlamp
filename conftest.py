@@ -11,7 +11,9 @@ from pathlib import Path
 import lightpanda
 import pytest
 from axe_playwright_python.sync_playwright import Axe
-from playwright.sync_api import Browser, Error, Page, Playwright
+from playwright.sync_api import Browser, Error, Page, Playwright, expect
+
+expect.set_options(timeout=15_000)
 
 _results: dict[str, dict] = {}
 DEFAULT_SCREEN = "laptop=1280x720"
@@ -35,13 +37,14 @@ def screen(request: pytest.FixtureRequest) -> tuple[str, int, int]:
 
 
 @pytest.fixture(scope="session")
-def browser_context_args(browser_context_args: dict, screen: tuple[str, int, int]) -> dict:
+def browser_context_args(browser_context_args: dict, screen: tuple[str, int, int], browser_name: str) -> dict:
     if os.environ.get("LIGHTPANDA"):
         return browser_context_args
     _, width, height = screen
     touch = min(width, height) < 600
     viewport = {"width": width, "height": height}
-    return {**browser_context_args, "viewport": viewport, "has_touch": touch, "is_mobile": touch}
+    mobile = {} if browser_name == "firefox" else {"is_mobile": touch}
+    return {**browser_context_args, "viewport": viewport, "has_touch": touch, **mobile}
 
 
 def _free_port() -> int:
@@ -113,6 +116,13 @@ def _report_screen(request: pytest.FixtureRequest) -> None:
     request.node.user_properties.append(("screen", name))
 
 
+def load_seconds(page: Page) -> float:
+    script = "performance.getEntriesByType('navigation')[0]?.duration || 0"
+    with contextlib.suppress(Error):
+        return round(page.evaluate(script) / 1000, 3)
+    return 0.0
+
+
 @pytest.fixture(autouse=True)
 def _report_screenshot(request: pytest.FixtureRequest) -> Iterator[None]:
     wanted = (
@@ -122,8 +132,11 @@ def _report_screenshot(request: pytest.FixtureRequest) -> Iterator[None]:
     )
     page = request.getfixturevalue("page") if wanted else None
     yield
-    if page:
-        settle(page)
+    if not page:
+        return
+    settle(page)
+    request.node.user_properties.append(("load_seconds", load_seconds(page)))
+    if request.getfixturevalue("browser_name") == "chromium":
         image = page.screenshot(
             type="jpeg", quality=60, full_page=True, animations="disabled", style=FLOATING_BAR_HIDDEN
         )
@@ -148,7 +161,7 @@ def pytest_runtest_logreport(report: pytest.TestReport) -> None:
         result["outcome"] = "skipped"
         result["note"] = report.longrepr[2].removeprefix("Skipped: ")
     for name, value in report.user_properties:
-        if name in ("screenshot", "accessibility", "screen"):
+        if name in ("screenshot", "accessibility", "screen", "load_seconds"):
             result[name] = value
 
 

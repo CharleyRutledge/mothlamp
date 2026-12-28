@@ -4,25 +4,31 @@ on:
   workflow_dispatch:
     inputs:
       url:
-        description: Website to test
-        required: true
-        default: https://demos.bellatrix.solutions/
+        description: Website to test (leave both empty to run scenarios.json)
+        default: ""
       scenario:
         description: What to test, in plain English
-        required: true
-        default: Add Falcon 9 to the cart and check that the total includes VAT.
+        default: ""
+  schedule:
+    - cron: "41 6 * * *"
 
 permissions:
-  contents: read
+  contents: write
+  issues: write
+
+concurrency:
+  group: agent-history
+  cancel-in-progress: false
 
 jobs:
   agent:
+    if: ${{ github.event_name != 'schedule' || vars.RUN_SCENARIOS == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
@@ -32,25 +38,41 @@ jobs:
       - name: Install the browser
         run: playwright install --with-deps chromium
 
+      - name: Load the history of earlier runs
+        id: history
+        run: bash scripts/agent_history.sh load
+
       - name: Run the agent
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           SITE: ${{ inputs.url }}
           SCENARIO: ${{ inputs.scenario }}
-        run: python scripts/agent.py "$SITE" "$SCENARIO"
+        run: |
+          if [ -n "$SITE$SCENARIO" ]; then
+            python scripts/agent.py "$SITE" "$SCENARIO"
+          else
+            python scripts/agent.py
+          fi
 
-      - name: Upload the report
+      - name: Save the history
+        if: ${{ !cancelled() && steps.history.outcome == 'success' }}
+        run: |
+          bash scripts/agent_history.sh save
+          if [ -f report/agent/history.md ]; then
+            cat report/agent/history.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the reports, tests, and recordings
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          path: report/agent/report.html
-          archive: false
+          name: agent-results
+          path: report/agent/
           if-no-files-found: ignore
 
-      - name: Upload the generated test
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: generated-test
-          path: report/agent/test_scenario.py
-          if-no-files-found: ignore
+      - name: Report a failed daily run
+        if: ${{ failure() && github.event_name == 'schedule' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash scripts/alert.sh "The daily agent run failed" "$RUN_URL"

@@ -19,7 +19,11 @@ PACKAGES = [
 
 [
     py_test(
-        name = "%s_%s" % (test.removeprefix("tests/").removesuffix(".py"), screen.split("=")[0]),
+        name = "%s_%s%s" % (
+            test.removeprefix("tests/").removesuffix(".py"),
+            screen.split("=")[0],
+            "" if browser == "chromium" else "_" + browser,
+        ),
         srcs = [
             "conftest.py",
             "tests/bazel_runner.py",
@@ -29,15 +33,23 @@ PACKAGES = [
         args = [
             "$(rootpath %s)" % test,
             "--screen=%s" % screen,
+            "--browser=%s" % browser,
         ],
         data = ["pytest.ini"],
         main = "tests/bazel_runner.py",
         precompile = "disabled",
-        tags = ["requires-network"] + (["lightpanda"] if screen.startswith("laptop=") else []),
+        tags = ["requires-network"] + (
+            ["lightpanda"] if screen.startswith("laptop=") and browser == "chromium" else []
+        ),
         deps = PACKAGES,
     )
     for test in glob(["tests/test_*.py"])
     for screen in SCREENS
+    for browser in [
+        "chromium",
+        "firefox",
+        "webkit",
+    ]
 ]
 
 [

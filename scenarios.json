@@ -1,0 +1,17 @@
+[
+  {
+    "name": "cart-total",
+    "url": "https://demos.bellatrix.solutions/",
+    "scenario": "Add Falcon 9 to the cart and check that the total including VAT is 60.00."
+  },
+  {
+    "name": "search",
+    "url": "https://demos.bellatrix.solutions/",
+    "scenario": "Search the shop for Falcon and check that Falcon Heavy is listed."
+  },
+  {
+    "name": "bad-email",
+    "url": "https://demos.bellatrix.solutions/contact-form/",
+    "scenario": "Type an invalid email address into the contact form, leave the field, and check that an error message appears. Do not send the form."
+  }
+]

@@ -1,14 +1,20 @@
 import argparse
 import base64
 import html
+import io
+import json
 import os
+import re
 import sys
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
 
 import anthropic
-from playwright.sync_api import Error, Page, Route, expect, sync_playwright
+import usage
+from PIL import Image
+from playwright.sync_api import Browser, Error, Page, Route, expect, sync_playwright
 
 MODEL = "claude-sonnet-5-5"
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
@@ -60,6 +66,28 @@ class Outcome:
     summary: str = "The agent did not finish."
     steps: list[Step] = field(default_factory=list)
     code: list[str] = field(default_factory=list)
+    pages: list[str] = field(default_factory=list)
+    checks: list[dict] = field(default_factory=list)
+    turns: int = 0
+    seconds: float = 0.0
+    model: str = MODEL
+    tokens: dict[str, int] = field(default_factory=lambda: dict.fromkeys(usage.TOKEN_FIELDS, 0))
+    cost: float | None = 0.0
+
+
+def saw(outcome: Outcome, page: Page) -> None:
+    if page.url not in outcome.pages:
+        outcome.pages.append(page.url)
+
+
+def count(outcome: Outcome, response) -> None:
+    used = usage.tokens_in(response)
+    outcome.turns += 1
+    outcome.model = getattr(response, "model", MODEL)
+    for kind, number in used.items():
+        outcome.tokens[kind] += number
+    price = usage.cost(outcome.model, used)
+    outcome.cost = None if price is None or outcome.cost is None else outcome.cost + price
 
 
 def perform(page: Page, start: str, name: str, given: dict) -> str:
@@ -116,6 +144,9 @@ def use_tool(page: Page, start: str, block, outcome: Outcome) -> dict:
     except (Error, AssertionError, ValueError, KeyError) as error:
         result["content"] = str(error)[:2000]
         result["is_error"] = True
+    saw(outcome, page)
+    if block.name == "check_text":
+        outcome.checks.append({"text": block.input.get("text", ""), "found": "is_error" not in result})
     values = ", ".join(str(value) for value in block.input.values())
     image = page.screenshot(type="jpeg", quality=50)
     outcome.steps.append(Step(f"{block.name}: {values}", "is_error" not in result, image))
@@ -131,11 +162,13 @@ def finish(block, outcome: Outcome) -> None:
         outcome.verdict = "passed" if checked else "unverified"
 
 
-def run_agent(client, page: Page, url: str, scenario: str) -> Outcome:
+def run_agent(client, page: Page, url: str, scenario: str, outcome: Outcome | None = None) -> Outcome:
     page.set_default_timeout(TIMEOUT_MS)
     stay_on_site(page, urlparse(url).netloc)
     page.goto(url)
-    outcome = Outcome(code=[f"page.goto({url!r})"])
+    outcome = outcome or Outcome()
+    outcome.code.append(f"page.goto({url!r})")
+    saw(outcome, page)
     messages = [{"role": "user", "content": f"Scenario: {scenario}\n\n{snapshot(page)}"}]
     for _ in range(MAX_TURNS):
         response = client.beta.messages.create(
@@ -148,6 +181,7 @@ def run_agent(client, page: Page, url: str, scenario: str) -> Outcome:
             betas=[FALLBACK_BETA],
             fallbacks="default",
         )
+        count(outcome, response)
         if response.stop_reason != "tool_use":
             outcome.summary = f"The model stopped without a verdict ({response.stop_reason})."
             return outcome
@@ -180,6 +214,19 @@ def report_page(url: str, scenario: str, outcome: Outcome) -> str:
         f"<h1>{html.escape(outcome.verdict.title())}</h1>",
         f"<p><b>Site:</b> {html.escape(url)}<br><b>Scenario:</b> {html.escape(scenario)}</p>",
         f"<p>{html.escape(outcome.summary)}</p>",
+        f"<p><b>Time:</b> {outcome.seconds:.0f} seconds<br><b>Estimated cost:</b> "
+        f"{usage.money(outcome.cost)}<br><b>Model:</b> {html.escape(outcome.model)}, "
+        f"{outcome.turns} turns, {outcome.tokens['input']} input, {outcome.tokens['output']} output, "
+        f"{outcome.tokens['cache_read']} cached tokens</p>",
+        "<h2>What it looked at</h2><ul>"
+        + "".join(f"<li>{html.escape(address)}</li>" for address in outcome.pages)
+        + "</ul>",
+        "<h2>What it looked for</h2><ul>"
+        + "".join(
+            f"<li>{html.escape(check['text'])}: {'found' if check['found'] else 'not found'}</li>"
+            for check in outcome.checks
+        )
+        + "</ul>",
     ]
     for number, step in enumerate(outcome.steps, 1):
         data = base64.b64encode(step.screenshot).decode()
@@ -190,13 +237,80 @@ def report_page(url: str, scenario: str, outcome: Outcome) -> str:
     return "\n".join(parts)
 
 
+def save_recording(steps: list[Step], target: Path) -> None:
+    frames = [Image.open(io.BytesIO(step.screenshot)).convert("RGB") for step in steps]
+    for frame in frames:
+        frame.thumbnail((800, 800))
+    if frames:
+        frames[0].save(target, save_all=True, append_images=frames[1:], duration=1500, loop=0)
+
+
+def scenarios(args: argparse.Namespace) -> list[dict]:
+    if args.url and args.scenario:
+        return [{"name": "", "url": args.url, "scenario": args.scenario}]
+    return json.loads(args.scenarios.read_text(encoding="utf-8"))
+
+
+def record(item: dict, outcome: Outcome) -> dict:
+    return {
+        "when": usage.now(),
+        "name": item["name"],
+        "site": item["url"],
+        "scenario": item["scenario"],
+        "verdict": outcome.verdict,
+        "seconds": round(outcome.seconds, 1),
+        "turns": outcome.turns,
+        "model": outcome.model,
+        "tokens": outcome.tokens,
+        "cost": outcome.cost,
+        "pages": outcome.pages,
+        "checks": outcome.checks,
+        "actions": [step.action for step in outcome.steps],
+    }
+
+
+def save_history(history: Path, entry: dict) -> None:
+    records = usage.append(history, entry)
+    history.with_suffix(".md").write_text(usage.markdown(records), encoding="utf-8")
+    history.with_suffix(".html").write_text(usage.page(records), encoding="utf-8")
+
+
+def run_one(browser: Browser, client, item: dict, out: Path, history: Path) -> str:
+    page = browser.new_page()
+    outcome = Outcome()
+    started = time.monotonic()
+    try:
+        run_agent(client, page, item["url"], item["scenario"], outcome)
+    except Exception:
+        outcome.verdict = "error"
+        raise
+    finally:
+        outcome.seconds = time.monotonic() - started
+        page.close()
+        if outcome.turns:
+            save_history(history, record(item, outcome))
+    out.mkdir(parents=True, exist_ok=True)
+    page_text = report_page(item["url"], item["scenario"], outcome)
+    (out / "report.html").write_text(page_text, encoding="utf-8")
+    (out / "test_scenario.py").write_text(test_file(outcome.code), encoding="utf-8")
+    save_recording(outcome.steps, out / "recording.gif")
+    print(f"{outcome.verdict}: {item['scenario']}\n{outcome.summary}\nReport: {out / 'report.html'}")
+    print(f"Took {outcome.seconds:.0f} seconds, estimated cost {usage.money(outcome.cost)}")
+    return outcome.verdict
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Test a website from a plain-English scenario.")
-    parser.add_argument("url")
-    parser.add_argument("scenario")
+    parser.add_argument("url", nargs="?")
+    parser.add_argument("scenario", nargs="?")
+    parser.add_argument("--scenarios", type=Path, default=Path("scenarios.json"))
     parser.add_argument("--out", type=Path, default=Path("report/agent"))
+    parser.add_argument("--history", type=Path, default=Path("report/agent/history.jsonl"))
     args = parser.parse_args()
-    if urlparse(args.url).scheme not in ("http", "https"):
+    if bool(args.url) != bool(args.scenario):
+        parser.error("give both an address and a scenario, or neither to run the scenario list")
+    items = scenarios(args)
+    if any(urlparse(item["url"]).scheme not in ("http", "https") for item in items):
         parser.error("the address must start with http:// or https://")
 
     launch = {}
@@ -207,19 +321,23 @@ def main() -> int:
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(**launch)
         try:
-            page = browser.new_page()
-            outcome = run_agent(anthropic.Anthropic(), page, args.url, args.scenario)
+            client = anthropic.Anthropic()
+            verdicts = [
+                run_one(
+                    browser,
+                    client,
+                    item,
+                    args.out / re.sub(r"[^A-Za-z0-9-]", "-", item["name"]),
+                    args.history,
+                )
+                for item in items
+            ]
         except (anthropic.AnthropicError, TypeError) as error:
             print(f"Could not call Claude. Is ANTHROPIC_API_KEY set? {error}", file=sys.stderr)
             return 2
         finally:
             browser.close()
-
-    args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "report.html").write_text(report_page(args.url, args.scenario, outcome), encoding="utf-8")
-    (args.out / "test_scenario.py").write_text(test_file(outcome.code), encoding="utf-8")
-    print(f"{outcome.verdict}: {outcome.summary}\nReport: {args.out / 'report.html'}")
-    return 0 if outcome.verdict == "passed" else 1
+    return 0 if all(verdict == "passed" for verdict in verdicts) else 1
 
 
 if __name__ == "__main__":
