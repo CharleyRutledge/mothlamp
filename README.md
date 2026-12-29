@@ -253,6 +253,7 @@ a mention of Mothlamp is appreciated.
 
 ## More
 
+- [Documentation site](https://charleyrutledge.github.io/mothlamp/)
 - [System design](docs/system-design.md)
 - `.github/agents/`, `.github/prompts/` and `.github/instructions/` hold GitHub Copilot helpers for exploring a
   site and writing tests with the [Playwright MCP server](https://github.com/microsoft/playwright-mcp).

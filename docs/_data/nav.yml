@@ -1,0 +1,20 @@
+- title: Get started
+  pages:
+    - {title: Overview, path: /}
+    - {title: Install, path: /install/}
+    - {title: Quick start, path: /quick-start/}
+- title: Guides
+  pages:
+    - {title: Test everything, path: /everything/}
+    - {title: Verdicts, path: /verdicts/}
+    - {title: Safety, path: /safety/}
+    - {title: What it remembers, path: /memory/}
+- title: Reference
+  pages:
+    - {title: Commands, path: /commands/}
+    - {title: Reports and files, path: /reports/}
+    - {title: GitHub Actions, path: /github-actions/}
+- title: See it work
+  pages:
+    - {title: Sample report, path: /sample-report/}
+    - {title: Example shop, path: /shop/}
