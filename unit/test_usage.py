@@ -20,3 +20,9 @@ def test_damaged_history_lines_are_skipped(tmp_path: Path) -> None:
     history.write_text(f'{{bad\n{json.dumps(good)}\n{{"when": "2026"}}\n[]\n')
 
     assert usage.load(history) == [good]
+
+
+def test_short_values_stay_on_one_line():
+    table = usage.html_table(["Verdict", "Address"], [["could not check", "https://shop.test/basket"]])
+    assert "<td class=short>could not check</td>" in table
+    assert "<td>https://shop.test/basket</td>" in table
