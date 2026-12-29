@@ -24,6 +24,7 @@ TOKEN_FIELDS = {
 }
 NEEDED = {"when", "scenario", "verdict", "seconds", "cost", "turns", "pages", "checks"}
 COLUMNS = ["When (UTC)", "Scenario", "Verdict", "Time", "Cost", "Turns", "Looked at", "Looked for"]
+SHORT = 16
 
 
 def tokens_in(response: object) -> dict[str, int]:
@@ -130,11 +131,14 @@ def markdown(records: list[dict]) -> str:
     return "\n\n".join(parts) + "\n"
 
 
+def html_cell(tag: str, value: str) -> str:
+    short = " class=short" if len(value) <= SHORT else ""
+    return f"<{tag}{short}>{html.escape(value)}</{tag}>"
+
+
 def html_table(header: list[str], rows: list[list[str]]) -> str:
-    head = "".join(f"<th>{html.escape(value)}</th>" for value in header)
-    body = "".join(
-        "<tr>" + "".join(f"<td>{html.escape(value)}</td>" for value in line) + "</tr>" for line in rows
-    )
+    head = "".join(html_cell("th", value) for value in header)
+    body = "".join("<tr>" + "".join(html_cell("td", value) for value in line) + "</tr>" for line in rows)
     return f"<table><tr>{head}</tr>{body}</table>"
 
 
@@ -142,7 +146,7 @@ def page(records: list[dict]) -> str:
     return "\n".join(
         [
             "<!doctype html><meta charset=utf-8><title>Agent runs</title>",
-            f"{look.STYLE}<style>body{{max-width:none}}</style>",
+            f"{look.STYLE}<style>body{{max-width:none}}table{{margin-top:32px}}</style>",
             "<h1>Agent runs</h1>",
             "<ul>" + "".join(f"<li>{html.escape(line)}</li>" for line in totals(records)) + "</ul>",
             html_table(["Month", "Runs", "Estimated cost", "Time"], by_month(records)),

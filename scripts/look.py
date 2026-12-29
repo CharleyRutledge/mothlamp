@@ -19,6 +19,7 @@ overflow-wrap:normal;font:13px/22px ui-monospace,SFMono-Regular,Menlo,Consolas,m
 table{border-collapse:collapse;width:100%;font-size:14px;line-height:22px}
 th{color:var(--soft);font-size:13px;font-weight:400;text-align:left}
 td,th{border-bottom:1px solid var(--line);padding:12px 16px 12px 0;vertical-align:top}
+.short{white-space:nowrap}
 li{margin:6px 0}
 .failed{color:var(--bad)}.passed{color:var(--good)}.unsure{color:var(--unsure)}
 </style>"""
