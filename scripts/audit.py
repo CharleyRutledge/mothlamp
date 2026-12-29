@@ -14,6 +14,7 @@ import agent
 import anthropic
 import lessons
 import limits
+import look
 import usage
 import vault
 import watch
@@ -242,14 +243,12 @@ def report(site: Site, checks: list[dict], apis: list[dict], seen: watch.Watch, 
     checks = sorted(checks, key=lambda check: order.get(check["verdict"], 1))
     head = (
         "<!doctype html><meta charset=utf-8><title>Mothlamp: everything</title>"
-        "<style>body{font:15px/1.5 system-ui,sans-serif;max-width:1000px;margin:2rem auto}"
-        "table{border-collapse:collapse;width:100%}td,th{border:1px solid #d0d7de;padding:.3rem .6rem;"
-        "text-align:left;vertical-align:top;overflow-wrap:anywhere}"
-        ".checks td:nth-child(1){width:22%;overflow-wrap:break-word}"
+        f"{look.STYLE}<style>.checks td:nth-child(1){{width:24%;color:var(--strong)}}"
         ".checks td:nth-child(2),.checks td:nth-child(4),.checks th{white-space:nowrap}</style>"
     )
     rows = "".join(
-        f"<tr><td>{html.escape(c['name'])}</td><td>{html.escape(c['verdict'])}</td>"
+        f"<tr><td>{html.escape(c['name'])}</td>"
+        f"<td class={look.tone(c['verdict'])}>{html.escape(c['verdict'])}</td>"
         f"<td>{html.escape(c['summary'])}{screen(c)}</td>"
         f"<td>{link(c['folder'])}</td></tr>"
         for c in checks
@@ -330,12 +329,14 @@ def replay(browser: Browser, out: Path, show_outcome: Callable[[str], None]) -> 
 
 def write_replay(target: Path, checks: list[dict]) -> None:
     rows = "".join(
-        f"<li><b>{html.escape(check['verdict'])}</b> <a href='../{check['folder']}/report.html'>"
+        f"<li><b class={look.tone(check['verdict'])}>{html.escape(check['verdict'])}</b> "
+        f"<a href='../{check['folder']}/report.html'>"
         f"{html.escape(check['name'])}</a><br>{html.escape(check['summary'])}</li>"
         for check in checks
     )
     page = (
-        f"<!doctype html><meta charset=utf-8><title>Mothlamp replay</title><p>{tally(checks)}.<ul>{rows}</ul>"
+        "<!doctype html><meta charset=utf-8><title>Mothlamp replay</title>"
+        f"{look.STYLE}<h1>Replay</h1><p>{tally(checks)}.<ul>{rows}</ul>"
     )
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(page, encoding="utf-8")

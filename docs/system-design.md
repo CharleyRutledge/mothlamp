@@ -29,6 +29,7 @@ flowchart LR
 | `agent.yml` | Runs the agent on demand, or the scenario list daily |
 | `scenarios.json` | The scenarios the agent runs when none is given |
 | `docs/shop` | An example shop with four deliberate bugs. The Agent and Everything workflows serve it at `http://localhost:8000/shop/` |
+| `docs/_layouts`, `docs/_data`, `docs/assets` | The design, menu and search of the documentation site, which GitHub Pages builds from the Markdown pages in `docs` |
 | `docs/sample-report` | A real report on that shop, with each picture stored once |
 | `score.py` | Scores a model against checks with known answers |
 | `usage.py` | Estimates the cost of each agent run and builds the history of all runs |
@@ -44,6 +45,7 @@ flowchart LR
 | `update.py` | Checks for a newer version and downloads it |
 | `vault.py` | Keeps passwords and tokens out of everything that is saved or printed |
 | `limits.py` | Decides what is the site under test, and stops paying, ordering and unasked deleting |
+| `look.py` | How the reports look, in light and dark |
 | `lessons.py` | Remembers how to get around each site |
 | `installer.py` | The progress bar shown while setup installs packages and the browser |
 | `agent.py` | Lets Claude drive the browser, then writes a report and a replayable test |

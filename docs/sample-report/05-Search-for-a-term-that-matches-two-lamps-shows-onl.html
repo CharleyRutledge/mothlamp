@@ -1,6 +1,29 @@
 <!doctype html><meta charset=utf-8><title>Mothlamp test report</title>
-<style>body{font:15px/1.5 system-ui,sans-serif;max-width:960px;margin:2rem auto}img{max-width:100%;border:1px solid #d0d7de}pre{background:#f6f8fa;padding:.75rem}</style>
-<h1>Passed</h1>
+<meta name=viewport content="width=device-width, initial-scale=1"><style>
+:root{color-scheme:light dark;--page:light-dark(#f8f8f6,#131211);--card:light-dark(#f0efed,#1c1b19);
+--line:light-dark(#e0dfdb,#2e2b29);--strong:light-dark(#0a0a0a,#fcfcfc);--text:light-dark(#464643,#c2c2c2);
+--soft:light-dark(#6b6b69,#929190);--bad:light-dark(#b42318,#ff8a80);--good:light-dark(#17723f,#7bd3a0);
+--unsure:light-dark(#8a5300,#f0b75e)}
+*{box-sizing:border-box}
+body{max-width:1040px;margin:0 auto;padding:48px 24px 80px;background:var(--page);color:var(--text);
+font:15px/24px Inter,ui-sans-serif,system-ui,sans-serif;overflow-wrap:anywhere}
+h1,h2,h3{color:var(--strong);font-weight:550;letter-spacing:-.02em}
+h1{font-size:28px;line-height:34px;margin:0 0 16px}
+h2{font-size:20px;line-height:26px;margin:44px 0 12px}
+h3{font-size:15px;line-height:24px;margin:28px 0 10px}
+a{color:var(--strong);text-underline-offset:3px}
+b{color:var(--strong);font-weight:550}
+img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px}
+td img{margin-top:12px}
+pre{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;overflow-x:auto;
+overflow-wrap:normal;font:13px/22px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+table{border-collapse:collapse;width:100%;font-size:14px;line-height:22px}
+th{color:var(--soft);font-size:13px;font-weight:400;text-align:left}
+td,th{border-bottom:1px solid var(--line);padding:12px 16px 12px 0;vertical-align:top}
+li{margin:6px 0}
+.failed{color:var(--bad)}.passed{color:var(--good)}.unsure{color:var(--unsure)}
+</style>
+<h1 class=passed>Passed</h1>
 <p><b>Site:</b> http://localhost:8000/shop/<br><b>Scenario:</b> Start at http://localhost:8000/shop/. Type &#x27;Lantern&#x27; into the &#x27;Search lamps&#x27; textbox and click &#x27;Search&#x27;. Expect the Storm Lantern and Harbour Lantern articles to be shown and the Brass Table Lamp and Reading Lamp articles to be hidden.</p>
 <p>After typing &#x27;Lantern&#x27; in the &#x27;Search lamps&#x27; textbox and clicking Search, the page shows the Storm Lantern and Harbour Lantern articles, and the Brass Table Lamp and Reading Lamp articles are no longer shown.</p>
 <p><b>Learned:</b> The search box and Search button are on the shop page itself at /shop/, and results filter in place with no page change.</p>

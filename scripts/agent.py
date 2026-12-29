@@ -16,6 +16,7 @@ from urllib.parse import urljoin, urlparse
 import anthropic
 import lessons
 import limits
+import look
 import usage
 import vault
 import watch
@@ -595,9 +596,8 @@ def save_screen(outcome: Outcome, out: Path) -> None:
 def report_page(url: str, scenario: str, outcome: Outcome) -> str:
     parts = [
         "<!doctype html><meta charset=utf-8><title>Mothlamp test report</title>",
-        "<style>body{font:15px/1.5 system-ui,sans-serif;max-width:960px;margin:2rem auto}"
-        "img{max-width:100%;border:1px solid #d0d7de}pre{background:#f6f8fa;padding:.75rem}</style>",
-        f"<h1>{html.escape(outcome.verdict.title())}</h1>",
+        look.STYLE,
+        f"<h1 class={look.tone(outcome.verdict)}>{html.escape(outcome.verdict.capitalize())}</h1>",
         f"<p><b>Site:</b> {html.escape(watch.redact(url))}<br>"
         f"<b>Scenario:</b> {html.escape(vault.hide(scenario))}</p>",
         f"<p>{html.escape(outcome.summary)}</p>",

@@ -12,7 +12,7 @@ HASH_SUFFIXES = {".sh", ".ps1", ".yml", ".yaml", ".toml", ".ini", ".bazel", ".bz
 HASH_NAMES = {".gitignore", ".bazelrc", ".bazelversion", ".yamllint", "BUILD", "WORKSPACE"}
 CODE_FENCES = {"python", "bash", "sh", "yaml", "starlark"}
 DESIGN_DOC = Path("docs/system-design.md")
-BINARY_SUFFIXES = {".png", ".jpg", ".gif"}
+BINARY_SUFFIXES = {".png", ".jpg", ".gif", ".woff2"}
 
 
 def python_comments(text: str) -> list[int]:

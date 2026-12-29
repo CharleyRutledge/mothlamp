@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if page.url == "/" %}Mothlamp: test any website in plain English{% else %}{{ page.title }} - Mothlamp{% endif %}</title>
+<meta name="description" content="{{ page.description | default: site.description }}">
+<meta property="og:title" content="{% if page.url == "/" %}Mothlamp{% else %}{{ page.title }} - Mothlamp{% endif %}">
+<meta property="og:description" content="{{ page.description | default: site.description }}">
+<meta property="og:image" content="{{ '/images/social.png' | absolute_url }}">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{{ '/images/logo.svg' | relative_url }}">
+<link rel="preload" href="{{ '/assets/fonts/inter.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}">
+<script>
+document.documentElement.classList.add("js");
+try { const saved = localStorage.getItem("theme"); if (saved) document.documentElement.dataset.theme = saved; } catch {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="top">
+  <a class="brand" href="{{ '/' | relative_url }}">
+    <svg viewBox="0 0 256 224" aria-hidden="true">
+      <g fill="currentColor">
+        <path d="M122 92C100 46 48 18 16 34c-8 40 30 94 106 84z"/>
+        <path d="M134 92c22-46 74-74 106-58 8 40-30 94-106 84z"/>
+        <path d="M112 128c-44-6-84 20-82 62 34 24 74-4 90-44z"/>
+        <path d="M144 128c44-6 84 20 82 62-34 24-74-4-90-44z"/>
+      </g>
+      <path class="flame" d="M128 84c22 28 30 46 20 66-8 16-32 16-40 0-10-20-2-32 8-46 2 10 4 14 10 16-4-14-4-24 2-36z"/>
+    </svg>
+    <span>Mothlamp</span>
+  </a>
+  <nav class="links" aria-label="Main">
+    <a href="{{ '/' | relative_url }}" aria-current="page">Docs</a>
+    <a href="{{ '/sample-report/' | relative_url }}">Sample report</a>
+    <a href="{{ '/shop/' | relative_url }}">Example shop</a>
+    <a href="https://github.com/{{ site.repository }}/releases">Releases</a>
+  </nav>
+  <div class="tools">
+    <button class="search-open" type="button" aria-label="Search docs">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+      <span>Search docs</span><kbd>/</kbd>
+    </button>
+    <button class="theme" type="button" aria-label="Switch between light and dark">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path class="half" d="M8 2.5a5.5 5.5 0 0 1 0 11z"/></svg>
+    </button>
+    <a class="pill" href="https://github.com/{{ site.repository }}">GitHub</a>
+    <button class="menu" type="button" aria-expanded="false" aria-controls="side">Menu</button>
+  </div>
+</header>
+<div class="frame">
+  <aside class="side" id="side">
+    <nav aria-label="Documentation">
+      {%- for group in site.data.nav %}
+      <h2>{{ group.title }}</h2>
+      <ul>
+        {%- for item in group.pages %}
+        <li><a href="{{ item.path | relative_url }}"{% if item.path == page.url %} aria-current="page"{% endif %}>{{ item.title }}</a></li>
+        {%- endfor %}
+      </ul>
+      {%- endfor %}
+    </nav>
+  </aside>
+  <main id="content">
+    <p class="crumb">{{ page.section }}</p>
+    <h1>{{ page.heading | default: page.title }}</h1>
+    {{ content }}
+    {%- assign flat = "" | split: "" %}
+    {%- for group in site.data.nav %}{% unless group.title == "See it work" %}{% assign flat = flat | concat: group.pages %}{% endunless %}{% endfor %}
+    {%- for item in flat %}
+      {%- if item.path == page.url %}
+        {%- assign before = forloop.index0 | minus: 1 %}{% assign after = forloop.index %}
+        <nav class="pager" aria-label="Next and previous">
+          {% if before >= 0 %}<a href="{{ flat[before].path | relative_url }}"><small>Previous</small>{{ flat[before].title }}</a>{% endif %}
+          {% if flat[after] %}<a class="next" href="{{ flat[after].path | relative_url }}"><small>Next</small>{{ flat[after].title }}</a>{% endif %}
+        </nav>
+      {%- endif %}
+    {%- endfor %}
+    <footer>Mothlamp is open source under the <a href="https://github.com/{{ site.repository }}/blob/main/LICENSE">Apache License 2.0</a>.</footer>
+  </main>
+  <aside class="toc" aria-label="On this page" hidden>
+    <p>On this page</p>
+    <ul></ul>
+    <a class="edit" href="https://github.com/{{ site.repository }}/edit/main/docs/{{ page.path }}">Edit this page</a>
+  </aside>
+</div>
+<dialog class="finder" aria-label="Search docs">
+  <input type="search" placeholder="Search docs" aria-label="Search docs" autocomplete="off">
+  <ul></ul>
+</dialog>
+<script src="{{ '/assets/site.js' | relative_url }}" data-index="{{ '/search.json' | relative_url }}"></script>
+</body>
+</html>

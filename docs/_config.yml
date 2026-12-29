@@ -1,0 +1,11 @@
+title: Mothlamp
+description: Test any website by saying what to check in plain English.
+url: https://charleyrutledge.github.io
+baseurl: /mothlamp
+repository: CharleyRutledge/mothlamp
+permalink: pretty
+markdown: kramdown
+exclude: [system-design.md]
+defaults:
+  - scope: {path: "", type: pages}
+    values: {layout: page}

@@ -4,6 +4,8 @@ import json
 from datetime import UTC, datetime
 from pathlib import Path
 
+import look
+
 LONG_PROMPT = {"claude-haiku-5-5": (100_000, 5)}
 PRICES = {
     "claude-haiku-5-5": {"input": 0.1, "output": 0.5, "cache_write": 0.125, "cache_read": 0.01},
@@ -140,9 +142,7 @@ def page(records: list[dict]) -> str:
     return "\n".join(
         [
             "<!doctype html><meta charset=utf-8><title>Agent runs</title>",
-            "<style>body{font:14px/1.5 system-ui,sans-serif;margin:2rem}"
-            "table{border-collapse:collapse;margin:1rem 0}"
-            "td,th{border:1px solid #d0d7de;padding:.3rem .6rem;text-align:left;vertical-align:top}</style>",
+            f"{look.STYLE}<style>body{{max-width:none}}</style>",
             "<h1>Agent runs</h1>",
             "<ul>" + "".join(f"<li>{html.escape(line)}</li>" for line in totals(records)) + "</ul>",
             html_table(["Month", "Runs", "Estimated cost", "Time"], by_month(records)),
