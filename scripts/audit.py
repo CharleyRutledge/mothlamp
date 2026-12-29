@@ -38,8 +38,10 @@ FILES = re.compile(r"\.(pdf|zip|gz|exe|dmg|msi|jpe?g|png|gif|svg|webp|mp4|mp3|cs
 PLAN_SYSTEM = """You plan the manual testing of a website from a map of its pages.
 List every check needed to cover every feature on every page: each form (valid and invalid input),
 button, menu, search, filter, sort, cart and account flow that the map shows. Do not stop at a few.
-List the most important checks first. Each scenario is one self-contained test that starts at the
-home address, says how to reach the page,
+List the most important checks first: what visitors come to do, with real input and its result, such as
+sending a form, searching, filtering, changing a quantity and seeing the right total. Follow each flow to
+its end. Links, titles and fixed text come last, with those of one page in one check.
+Each scenario is one self-contained test that starts at the home address, says how to reach the page,
 what to do and what must be visible afterwards. Do not include placing orders, paying, deleting data,
 or entering real personal details.
 Expect only what the pages give a reason to expect, and do not invent messages or wording.

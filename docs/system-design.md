@@ -28,6 +28,8 @@ flowchart LR
 | `release.yml` | Publishes the version in `VERSION`, once `main` is green |
 | `agent.yml` | Runs the agent on demand, or the scenario list daily |
 | `scenarios.json` | The scenarios the agent runs when none is given |
+| `docs/shop` | An example shop with four deliberate bugs. The Agent and Everything workflows serve it at `http://localhost:8000/shop/` |
+| `docs/sample-report` | A real report on that shop, with each picture stored once |
 | `score.py` | Scores a model against checks with known answers |
 | `usage.py` | Estimates the cost of each agent run and builds the history of all runs |
 | `agent_history.sh` | Loads and saves that history, and the latest recordings, on the `pr-reports` branch |

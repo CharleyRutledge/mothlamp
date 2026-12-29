@@ -1,0 +1,6 @@
+[
+  { "id": "storm", "name": "Storm Lantern", "price": 24.0, "color": "#fde68a" },
+  { "id": "brass", "name": "Brass Table Lamp", "price": 38.5, "color": "#fed7aa" },
+  { "id": "reading", "name": "Reading Lamp", "price": 19.0, "color": "#d9f99d" },
+  { "id": "harbour", "name": "Harbour Lantern", "price": 42.0, "color": "#bae6fd" }
+]
